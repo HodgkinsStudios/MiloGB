@@ -1,0 +1,17 @@
+name: Linux build and smoke test
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: make -j2
+      - run: make test
+      - name: Verify player output
+        run: |
+          ./build/milogb-ui --tty --no-audio --headless-frames 3 --dump-ui build/player.ppm build/test_rom.gb </dev/null >/dev/null
+          test -s build/player.ppm

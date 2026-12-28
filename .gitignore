@@ -1,0 +1,12 @@
+/build/
+/dist/
+/.local/
+__pycache__/
+*.pyc
+*.o
+*.gb
+*.gbc
+*.sav
+*.pgm
+*.ppm
+*.wav

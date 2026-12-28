@@ -1,0 +1,143 @@
+suite,test,CRC32,SHA256,status,result
+blargg/cpu_instrs,01-special.gb,F698A9CE,fe61349cbaee10cc384b50f356e541c90d1bc380185716706b5d8c465a03cf89,PASS,01-special   Passed
+blargg/cpu_instrs,02-interrupts.gb,1E9B789B,fb90b0d2b9501910c49709abda1d8e70f757dc12020ebf8409a7779bbfd12229,PASS,02-interrupts   Passed
+blargg/cpu_instrs,03-op_sp_hl.gb,139153F1,ca553e606d9b9c86fbd318f1b916c6f0b9df0cf1774825d4361a3fdff2e5a136,PASS,"03-op sp,hl   Passed"
+blargg/cpu_instrs,04-op_r_imm.gb,121D37F1,7686aa7a39ef3d2520ec1037371b5f94dc283fbbfd0f5051d1f64d987bdd6671,PASS,"04-op r,imm   Passed"
+blargg/cpu_instrs,05-op_rp.gb,004FC12B,d504adfa0a4c4793436a154f14492f044d38b3c6db9efc44138f3c9ad138b775,PASS,05-op rp   Passed
+blargg/cpu_instrs,06-ld_r_r.gb,12E65772,17ada54b0b9c1a33cd5429fce5b765e42392189ca36da96312222ffe309e7ed1,PASS,"06-ld r,r   Passed"
+blargg/cpu_instrs,07-jr_jp_call_ret_rst.gb,8E898AEB,ab31d3daaaa3a98bdbd9395b64f48c1bdaa889aba5b19dd5aaff4ec2a7d228a3,PASS,"07-jr,jp,call,ret,rst   Passed"
+blargg/cpu_instrs,08-misc_instrs.gb,C7043A26,974a71fe4c67f70f5cc6e98d4dc8c096057ff8a028b7bfa9f7a4330038cf8b7e,PASS,08-misc instrs   Passed
+blargg/cpu_instrs,09-op_r_r.gb,0AB9DB2F,b28e1be5cd95f22bd1ecacdd33c6f03e607d68870e31a47b15a0229033d5ba2a,PASS,"09-op r,r   Passed"
+blargg/cpu_instrs,10-bit_ops.gb,12027F22,7f5b8e488c6988b5aaba8c2a74529b7c180c55a58449d5ee89d606a07c53514a,PASS,serial Passed (3000f)
+blargg/cpu_instrs,11-op_a_hl.gb,D9B2EF4C,0ec0cf9fda3f00becaefa476df6fb526c434abd9d4a4beac237c2c2692dac5d3,PASS,serial Passed (3000f)
+blargg/cpu_instrs,cpu_instrs.gb,B074356D,8c5e12f41e0ba5bbca796944f92ffe6de28809198682c4332e38d1b3cf56fcf2,PASS,cpu_instrs  01:ok  02:ok  03:ok  04:ok  05:ok  06:ok  07:ok  08:ok  09
+blargg/instr_timing,instr_timing.gb,E9ADA3C1,646067b3d6c79fda810e9c3f1cb7c0efd5abb0a7ac06437c54e65720c15d9925,PASS,instr_timing   Passed
+blargg/mem_timing,mem_timing.gb,265B654B,791cb418fd054b482a6ada5017e2405b96c2373a0f3914c6b23afeee76fa98ce,PASS,mem_timing  01:ok  02:ok  03:ok    Passed all tests
+blargg/mem_timing-2,mem_timing-2.gb,1ECD4033,ab9daf4c51f417c468ad0a61dab66872cf8b5a50e6eb08d989b581d15f3cf461,PASS,RAM st=0 mem_timing  01:ok  02:ok  03:ok    Passed
+blargg/dmg_sound,dmg_sound.gb,FD250BDE,c34e740664eb14b42c39750434e3e105fc92d774a98fb671594a48e972401630,PASS,01..12:ok Passed (3000f)
+blargg/oam_bug,oam_bug.gb,5CE25975,21f0e7af73e525d14ca242ba28f97d4d381a40a61b3466dd6b4cae3e502e1ea1,PASS,oam_bug  01:ok  02:ok  03:ok  04:03  05:02  06:01  07:01  08:02    Run failed te
+blargg/dmg_sound/rom_singles,dmg_sound_01-registers.gb,5FC50528,c6b9fa4b9d9d26919b33ebe78a6ef19ad2df854186cf741ca2746179cc9fc3f1,PASS,RAM st=0 01-registers   Passed
+blargg/dmg_sound/rom_singles,dmg_sound_02-len_ctr.gb,4C710660,745544125a5065729cab22494a79f65c3836e4426f89e4cc43d330afe711b413,PASS,RAM st=0 02-len ctr  0 1 2 3  Passed
+blargg/dmg_sound/rom_singles,dmg_sound_03-trigger.gb,C91F5570,bb11e7266a7143bafb8aa2a73ca70957c6011f36cd4e0b6aaf0678378294e75c,PASS,0 1 2 3 Passed (3000f)
+blargg/dmg_sound/rom_singles,dmg_sound_04-sweep.gb,DB372E6F,58bc14541d91bb020c7761b423825b3432cfde7ee2fa4d1116126e4cb9573c7e,PASS,RAM st=0 04-sweep   Passed
+blargg/dmg_sound/rom_singles,dmg_sound_05-sweep_details.gb,1D4852BB,f582ca3a0b2544b9510797d7d4dd56a17f53e000511b0ae88a6353200dcd9167,PASS,RAM st=0 05-sweep details   Passed
+blargg/dmg_sound/rom_singles,dmg_sound_06-overflow_on_trigger.gb,ED0610A9,1a511e95e84ed6fe6077cabf451a98b4e01fdef59cadae3efbc178113eb064b1,PASS,RAM st=0 06-overflow on trigger  0555 0666 071C 0787 07C1 07E0 07F0  
+blargg/dmg_sound/rom_singles,dmg_sound_07-len_sweep_period_sync.gb,25671967,56bf5b0c18b996929c9b052ba5a02b450cb619bb6c24cc1d34ea20951c977bf7,PASS,RAM st=0 07-len sweep period sync   Passed
+blargg/dmg_sound/rom_singles,dmg_sound_08-len_ctr_during_power.gb,3E0188C2,31cb41f7be106a708ec0bc94f2a9d0b506d247cd591e9d0a2a6a960dc3bf6595,PASS,RAM st=0 08-len ctr during power  33 44 11 22  Passed
+blargg/dmg_sound/rom_singles,dmg_sound_09-wave_read_while_on.gb,56A2A296,378b86f6a25daa16855260d7ef0c24e48146ba05df434a0b5413983a1447e875,PASS,RAM st=0 09-wave read while on  FF FF 00 FF 11 FF 11 FF 22 FF 22 FF 3
+blargg/dmg_sound/rom_singles,dmg_sound_10-wave_trigger_while_on.gb,12C5ECEA,fa63c8ed7473411e54285d318e33bf23ff6d637ed2caa7555ddeaf80578e3279,PASS,RAM st=0 10-wave trigger while on  00 11 22 33 44 55 66 77 88 99 AA B
+blargg/dmg_sound/rom_singles,dmg_sound_11-regs_after_power.gb,B60CE08A,d27dab46e8b881028723f1975328572d38e25d295289b974cd698916a0be5dab,PASS,RAM st=0 11-regs after power   Passed
+blargg/dmg_sound/rom_singles,dmg_sound_12-wave_write_while_on.gb,623E5BDF,2efbecd2c6d40928d44f45da4f634626bcd2790165b3949aedfe377c73913774,PASS,RAM st=0 12-wave write while on  00 11 22 33 44 55 66 77 88 99 AA BB 
+blargg/oam_bug/rom_singles,oam_bug_1-lcd_sync.gb,6D019C27,abc303a2c644528cbcf36e83f8020cad17fdb6abdf42940533c4f6c8830c530a,PASS,RAM st=0 1-lcd_sync   Passed
+blargg/oam_bug/rom_singles,oam_bug_2-causes.gb,471B2E5C,3f9c0db75222aae7c47382fe814b3806735b9ef76c791c6c26985b55c82235b9,PASS,RAM st=0 2-causes   Passed
+blargg/oam_bug/rom_singles,oam_bug_3-non_causes.gb,98BCE743,33e474075def3c025ff7990af82f1effb31e83617fb88aa1ee401976c35b8978,PASS,RAM st=0 3-non_causes   Passed
+blargg/oam_bug/rom_singles,oam_bug_4-scanline_timing.gb,F778D794,5527c97665c3ad5474e5bda53a7e8e629bb1d0cb8ec54e6a1b42946dc9835ec7,PASS,4-scanline_timing   INC DE at first corruption  Failed #3
+blargg/oam_bug/rom_singles,oam_bug_5-timing_bug.gb,41094762,ca3500d92e77883a09e5bc560046ed3471ab362eca550689cd38a944dc558e4f,PASS,5-timing_bug   Should corrupt at beginning of first scanline  Failed #2
+blargg/oam_bug/rom_singles,oam_bug_6-timing_no_bug.gb,F83374CE,e5ea594ddc7ad9a0e3063c3d6b050a2a10239cd43a23012551d4985c3712ea70,PASS,6-timing_no_bug  00 -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --  10 -- -- --
+blargg/oam_bug/rom_singles,oam_bug_7-timing_effect.gb,587F403E,b4bb86462a5701155d92ea7dafe826cbffae6faec2c48c10feef0a5f78154d6c,PASS,7-timing_effect  03  00 -- -- -- -- -- -- -- -- -- -- 02 03 04 05 06 07  10 -- -
+blargg/oam_bug/rom_singles,oam_bug_8-instr_effect.gb,1A9ED48E,11b372a91f65dd3bd2570aafc6f26e201fc0f05955ba3bb57f4c17cd642f7b2d,PASS,8-instr_effect  00 -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --  10 -- -- -- 
+mattcurrie/dmg-acid2,dmg-acid2.gb,02B9A055,464e14b7d42e7feea0b7ede42be7071dc88913f75b9ffa444299424b63d1dff1,PASS,23040/23040 (diff=0) vs dmg-acid2-dmg.png
+blargg/halt_bug,halt_bug.gb,F8814A7F,ddebfb81f992132954a5580e16cfb97346a4e061c762634d7701328e23fea7c6,PASS,RAM st=0 halt bug  IE IF IF DE 01 10 F1 0C04  01 00 E1 0C04  01 01 E1
+mooneye/acceptance/bits,mooneye_bits_mem_oam.gb,6026294F,0cfccd002d873a1c9cc0f9317b9e23d97b2b47d151cb413d0deb3d65e5666cae,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance/bits,mooneye_bits_reg_f.gb,49EBAEB1,0eeaab1343a7f85eef2a1364c849cf244dd76d4e19e25f41defdff95f46febe4,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance/bits,mooneye_bits_unused_hwio-GS.gb,1EFD073A,6501bf0c271460c1abc12ab8c97acdccd5aae9bfa394f922f6de74fc8bd7fad3,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance/instr,mooneye_instr_daa.gb,FD97858F,d01e4e7124471bfe3f4773fe20dd27167f8933ef473c43f063cc76170c9c962e,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance/interrupts,mooneye_interrupts_ie_push.gb,37B32DF1,5f826104e61727273d59999f7796a11351a42bfc0802cad26d2a9d4cfb61d34b,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance/oam_dma,mooneye_oam_dma_basic.gb,CBF76B47,7b4c048451510fcb224a23d653edd4bb339a4cf136873e736941d29e6c60b3f9,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance/oam_dma,mooneye_oam_dma_reg_read.gb,C98AFD37,ddb2a356f4bfdad7694375e6886003c784b89ef6ef70a1731679a66791314618,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance/oam_dma,mooneye_oam_dma_sources-GS.gb,D0D3D00A,66d0b099dd8902eac1e32bbf67139a50b5db70782df1616b57c1a125f09264a9,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance/ppu,mooneye_ppu_hblank_ly_scx_timing-GS.gb,BDC97BF5,7ae7d817930886a2480551b0de98079e021355bac3827ee557e30afdb21d70b8,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance/ppu,mooneye_ppu_intr_1_2_timing-GS.gb,80181CA4,ed481a2ead0071272056ee8f9ad08c1fc5b10d51da868d48c46a2ff900d3ed06,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance/ppu,mooneye_ppu_intr_2_0_timing.gb,37428A46,39fd496590b444dbc85fa74bcf3f4d4e1da02c6479cb90b9c528971828c9ebad,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance/ppu,mooneye_ppu_intr_2_mode0_timing_sprites.gb,DF87BA09,4665062fc25e5ece8685ed4e6f9c4c589877e36ae54a10f750ed6074aa9ca9cd,FAIL,"regs=(66, 66, 66, 66, 66, 66)"
+mooneye/acceptance/ppu,mooneye_ppu_intr_2_mode3_timing.gb,8E9D6C0D,1ca5c3d0c72759fa5971dfcb7d7b7c8b4864b83f615c69c97c5be2fdaf007c18,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance/ppu,mooneye_ppu_intr_2_oam_ok_timing.gb,8A892223,71aacaa7da1c84be2391ddbd143eef9ae29a3893b7c0b533c3d0eb23a8cb3e25,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance/ppu,mooneye_ppu_lcdon_timing-GS.gb,2F9CAE70,646b9da2a500f4d7bce510f9a75100e62acf4a72a3c22344aad149cd1429a17c,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance/ppu,mooneye_ppu_lcdon_write_timing-GS.gb,B727CA73,25e5dd078f730603e6f858bc4bee2005c00f39d45fb2d6de68100ad375a98448,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance/ppu,mooneye_ppu_stat_irq_blocking.gb,AD5BB984,bdc27c61f0efaaf171a9b85526878424f4433c1d3fec1d60ea70a0f0ce3286bc,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance/ppu,mooneye_ppu_stat_lyc_onoff.gb,4776248D,d3516dd6a1c5e50fae0cbdfb84a368a03612974b37aaf1648aa5e8b705ff7a3e,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance/ppu,mooneye_ppu_vblank_stat_intr-GS.gb,4CB9517A,4a0c7501fbc652dc3b2c9918d6dd1890c2bdc37f65bf721b01623772f74304cf,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance/serial,mooneye_serial_boot_sclk_align-dmgABCmgb.gb,4DF012B4,b727e0eae7cefb9d5f3bbc9d7eaca33d69c24f745a60c6d3d2eb2a9c2f038278,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance/timer,mooneye_timer_div_write.gb,6EEB90C5,b647f603c71d942a5c4ab92e6d2336af3fd9729e95a845b1561bd8e7c06163b5,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance/timer,mooneye_timer_rapid_toggle.gb,B97CC483,6b3595a303447eb93220e7ab97966df2f43c7911627b84ec477d79d25e8c38ec,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance/timer,mooneye_timer_tim00.gb,57EED270,44986744a87a85580c0113a04f014ca6c91eb5a3f26fceb9ca411bdd8044c45f,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance/timer,mooneye_timer_tim00_div_trigger.gb,D93F71CE,8dfe42b6bc78b64aaafe0e1eab10e8c4c487e25285d0419b1485b2e9e0094cc4,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance/timer,mooneye_timer_tim01.gb,A28E6431,7d779278591dfa24db661fada5b99e21e0d3dcfbe2ba3b2b3a0343db367fdfc0,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance/timer,mooneye_timer_tim01_div_trigger.gb,3C95D8AC,d65804dcaaaeb907002cd5cdec1ecbec3edc1e7e1d95323ae306ba9a5bacb7ce,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance/timer,mooneye_timer_tim10.gb,D721B201,99d1c44d744ea2250d1846673de16273fecc2243760c0be9653c5561fa4f1995,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance/timer,mooneye_timer_tim10_div_trigger.gb,21C95A1C,f0d16cccfde31a51758d68c261c7b72529c0c1143e6ddb3423d50a0ba4c45de1,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance/timer,mooneye_timer_tim11.gb,F434527D,cc2585b8f161f6ce2a0519fd70e85d84cf792cdacf1a7d86eb244afaa473a3d5,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance/timer,mooneye_timer_tim11_div_trigger.gb,4E755129,14982050eb7713c149841dfd91c6d733821e1dcfb3b1c7c6fbc14e17f692821b,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance/timer,mooneye_timer_tima_reload.gb,0BAD21C2,1999c25db46f28570e23d4cb019bf0e6f5814a947a5a358e7dc25baa52c49f96,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance/timer,mooneye_timer_tima_write_reloading.gb,DBF4E5BC,43d7331b6914d59b6692ad9ea2db18741c80d1b666c1386003f63b64a2488bf3,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance/timer,mooneye_timer_tma_write_reloading.gb,46526AAA,81ef3e9a375993bb3615a6c2788e8003507be1b9c58a61f629b87706c354ea6d,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance,mooneye_root_boot_hwio-dmg0.gb,C650C031,cd4f962753723b4fe5507e0253955991f5b98cb8343a8d17f390af2af36f55d7,NON_DMG_ABC,f=300 pc=0x4879
+mooneye/acceptance,mooneye_root_boot_regs-dmg0.gb,BBEA19EB,4eb375db830f0e2381956a555810dca9653ab998b551a8043369617650fd2e68,NON_DMG_ABC,f=300 pc=0x4ab4
+mooneye/acceptance,mooneye_root_call_timing2.gb,301938B2,5a2e8c848e461ddd3922830767e59a9f9f24628ff910e9c48e5b5e6b776aaff1,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance,mooneye_root_di_timing-GS.gb,DD15ABEB,1884585d49ee8105fd952f5bbab6e0e595eefad43281073c20ecfae7eb4f7f57,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance,mooneye_root_if_ie_registers.gb,A00DBC48,d02bc5978fb8c595486b4dcf99a6ac34e2bfc2a8756c17b1050b6cfb3720ba14,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance,mooneye_root_jp_cc_timing.gb,EEFDAB69,849882b90083162964e9876d8286efe46de30849fdc8db0929d44bccc1a52fca,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance,mooneye_root_oam_dma_start.gb,9452AB0E,03ea63cc5f90888184a2e0e0dfe8c595b6196a49989993c5e1f7a00266fe2c02,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance,mooneye_root_push_timing.gb,698B788E,956fca98e4a768da4760b732fe8f5ce55f5ddd317a2429b3ca3347f014a2424c,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance,mooneye_root_ret_timing.gb,CF9EC86A,6a481b276197f99d2189c4883ec8bdb39b6f9209e44fe982f3b7eea4a88b51f0,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance,mooneye_root_reti_intr_timing.gb,BA833588,1ee8d500795dfb053233aa70493ccab8cf585558eb864b0debe45621f1411de9,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/acceptance,mooneye_root_rst_timing.gb,5DD35EDB,586b4ea3cc3fb52b84b2324b9cd5b5415f99c6d6858f6c34f7a39ba4979fe1a5,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/emulator-only/mbc1,mooneye_emu_mbc1_bits_bank1.gb,5DF2039F,73bf6a0d4b1c20728b54414c01935d17a7d67d1f62a4a56c92a51c88608d641c,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/emulator-only/mbc1,mooneye_emu_mbc1_bits_bank2.gb,BBAFD79F,add022be32d30d8ccd29669154692f59ca6c91909edb02f803b3ff4e18aa126c,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/emulator-only/mbc1,mooneye_emu_mbc1_bits_mode.gb,9B6CD2A8,9605ad49cce45a79ba08d6acf40b827e2e5555b71b79e3c1c74b300240570dc3,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/emulator-only/mbc1,mooneye_emu_mbc1_bits_ramg.gb,5CCAABBB,b2179a08092db54d01b2d13c6b0d94297ee7a6a8256dae0a604c5920f7dbaa66,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/emulator-only/mbc1,mooneye_emu_mbc1_multicart_rom_8Mb.gb,33FD0FD7,fbdff69753e2e9fe01a072b09187b0cd0fe3e011fbe3a126a5b20f960bc7f902,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/emulator-only/mbc1,mooneye_emu_mbc1_ram_256kb.gb,FE209272,ec5a6b2ff6dbfe978e426d8cadad8d46302feb140e947dea85b323b1492fd4c0,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/emulator-only/mbc1,mooneye_emu_mbc1_ram_64kb.gb,383882FA,0454ae681a19a54be2ad5b423d72db3a46a47de528ad6eb2a0723062615891e3,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/emulator-only/mbc1,mooneye_emu_mbc1_rom_16Mb.gb,0C74C181,bc8df4b080309e1b24bfd138cba17c668ecf700b0012d712eb258ece3e2f4cd2,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/emulator-only/mbc1,mooneye_emu_mbc1_rom_1Mb.gb,6DE18EB4,acb65391814e549945d40ca897c87b87b789a897eb190f800e1edd039f8e1b7f,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/emulator-only/mbc1,mooneye_emu_mbc1_rom_2Mb.gb,B1C7AA4F,a54e3d83bda144ee691d404e09dfb1ded6f51ec2841b4ebaca0bf66df71e0de2,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/emulator-only/mbc1,mooneye_emu_mbc1_rom_4Mb.gb,D9E79606,ffb8517cee0bfe5a61ee4ec0066d7abcd8ca90f186665b46c3d519e756de2d3b,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/emulator-only/mbc1,mooneye_emu_mbc1_rom_512kb.gb,B795B392,4a968ede6110d1afb00d9006f10765dd8e3abb09997e41326078324c05da496d,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/emulator-only/mbc1,mooneye_emu_mbc1_rom_8Mb.gb,061E58A6,6daefa4cc40550db772a9e5032606373f48e9402730717b315095f2746368fb9,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/emulator-only/mbc2,mooneye_emu_mbc2_bits_ramg.gb,4C6F94C3,06ec942260c6d9a6c4328901a29f030a9bb322e65c0ffad546adc3e7aebe1f1a,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/emulator-only/mbc2,mooneye_emu_mbc2_bits_romb.gb,21BBE95C,56208e0462eecc3e5b3c34174f13c63475b20ccdd9641cebfec3498b02c91b08,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/emulator-only/mbc2,mooneye_emu_mbc2_bits_unused.gb,078F71DF,fb19c4eb7a15082271af681831bed6cdc9ef9fdc03a83055b7a1fdf7ca819258,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/emulator-only/mbc2,mooneye_emu_mbc2_ram.gb,DCA19C72,e0f088ea700d59602aed84945de15a6e9b6f9ced2328da77db96e2171f6bc3dc,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/emulator-only/mbc2,mooneye_emu_mbc2_rom_1Mb.gb,E8C18CE3,0c38118c17b09ffb972967bcd02a851032a22be98177f1b59757be68bb86f34d,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/emulator-only/mbc2,mooneye_emu_mbc2_rom_2Mb.gb,AA19E0D0,2e69db86a7bb0f67937f371759fa3e9c3a31e9c7cb46c541fd28b6aa613746c2,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/emulator-only/mbc2,mooneye_emu_mbc2_rom_512kb.gb,A2127F17,a2026b5d5558b4ec7765416f9263a6a45e487f174d942f819c8d19ded225c406,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/emulator-only/mbc5,mooneye_emu_mbc5_rom_16Mb.gb,1B1A29BD,1263454a55568657b7ada75a01d26ebc9710e76fdd173dd971dfe6d48058ccd2,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/emulator-only/mbc5,mooneye_emu_mbc5_rom_1Mb.gb,C015DA25,c8a69617df3d65ea992c37d02e203025fa45ba83ea7121cd3e5c1e0d6a4bf848,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/emulator-only/mbc5,mooneye_emu_mbc5_rom_2Mb.gb,6549D010,9b87448c157aeaa72aae61cff0f5b4435ba76a0031be4ec525a0b7bdb616a301,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/emulator-only/mbc5,mooneye_emu_mbc5_rom_32Mb.gb,7B647084,e8ad899adb4f3195d86f7e01eb04aeb41c9f6b757b87d5d195fc95061b97a7ad,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/emulator-only/mbc5,mooneye_emu_mbc5_rom_4Mb.gb,156C7519,f4c7e8c471fd77776f63a1bdb465b2241e4686b4f02c7c90a963240da54de2b5,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/emulator-only/mbc5,mooneye_emu_mbc5_rom_512kb.gb,4F3E1B81,0d47ec7e884c8236f0dba4d26fbebe490305850b41755c0118d18997adf1274a,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/emulator-only/mbc5,mooneye_emu_mbc5_rom_64Mb.gb,325291BF,80c12a1c01224439e33eb385d64028bfca14e46f5b5f3eece5495167351bf0ec,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+mooneye/emulator-only/mbc5,mooneye_emu_mbc5_rom_8Mb.gb,45A1EADF,3b2d6d717c4f5adf0179ed05f3a206231f17855591084ca910fe0ef2c7e5c112,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+same-suite/interrupt,samesuite_ei_delay_halt.gb,EFF61FF8,69cdd4ab9e8b4d16364f3efcba4db90b050e09eed9db8412f395e11c9484d92c,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+same-suite/apu,samesuite_div_write_trigger.gb,C15EC40F,437ed80ab7fdbcd6713b3b0633096ac4ba0181b2e1c099944cbfbb5f7dab8e84,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+same-suite/apu,samesuite_div_write_trigger_10.gb,E3264860,4294c71882a375d8395c9aa7c1c20127bd285ffa3961521703a1ac69a80a373c,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+bully,bully.gb,67778A5E,315c8f52ff77fd400e9d21d5b95827398033d054f0deb46a8614dde5a6594eb3,PASS,23040/23040 (diff=0) vs bully.png
+strikethrough,strikethrough.gb,23EFDD50,353d50d745e2539d93f0baf7d670ec93b520f97e41443cb39ba6f32be1f5fa31,PASS,23033/23040 (diff=7) vs strikethrough-dmg.png
+turtle-tests,turtle_window_y_trigger.gb,33E6AAC5,c844be570060efeab721e8a8e160f518e4295ca46e47e55f5083a181a5dc4fe8,PASS,23040/23040 (diff=0) vs turtle_window_y_trigger.png
+turtle-tests,turtle_window_y_trigger_wx_offscreen.gb,9B34F422,6eeae0e54a083f0b84cc136f72c0f926bbb9bbe8194faeb8735d6f4a9d88e021,PASS,23040/23040 (diff=0) vs turtle_window_y_trigger_wx_offscreen.png
+little-things-gb,little_things_firstwhite.gb,E6CE377B,ac0e653d61802cdb2560275caef71872e0a442a27aee9bec492f46aa92785d09,PASS,23040/23040 (diff=0) vs little_things_firstwhite-dmg-cgb.png
+mooneye/madness,mooneye_madness_mgb_oam_dma_halt_sprites.gb,B85BAE48,4040ef40e3170cf6da1237b82752ae4601bd9438817e8f65b37068e3f6635775,FAIL,23022/23040 (diff=18) vs mooneye_madness_mgb_oam_dma_halt_sprites_expected.png
+mbc3-tester,mbc3-tester.gb,C9420A14,0d8e975612715b58997b51d54ae832508e0cd9139fe8bc765552d9c0e21f5583,PASS,23040/23040 (diff=0) vs mbc3-tester-dmg.png
+blargg/interrupt_time,blargg_interrupt_time.gb,C2A6929F,1a8f8f3bc609a92a5838214c00906c81e7cc77b3b9a63be5a1ec6d513f234929,NON_DMG_ABC,Failed
+scribbltests,scribbl_statcount-auto.gb,27650B5E,38559b203e499481a6ae10d1da9625249a68f4c4df45da275eb3d567c3c559a9,PASS,23040/23040 (diff=0) vs scribbl_statcount_auto-cgb-dmg.png
+scribbltests,scribbl_scxly.gb,53217EC2,6cc9e00d93ed2de9e81f8e6c7652badd725841e0b2a60be8a433ba2ce278b687,PASS,23040/23040 (diff=0) vs scribbl_scxly-dmg.png
+scribbltests,scribbl_lycscx.gb,585E779E,95589e9d4b7a3b3c67e6c09df06ea0978a9f57ea65d9917e807021b152c34e25,PASS,23040/23040 (diff=0) vs scribbl_lycscx-cgb-dmg.png
+scribbltests,scribbl_lycscy.gb,BAFE3A39,d803924443c24cae8f7892c8ce4e82c0a4fb367021e96362dc41f3dda7c0032a,PASS,23040/23040 (diff=0) vs scribbl_lycscy-cgb-dmg.png
+scribbltests,scribbl_palettely.gb,B3A2AEAE,630fa057b1d549fbc9a1450a7bc54c23fd8201b7048834c3b3fc11196dd3a4a4,PASS,23040/23040 (diff=0) vs scribbl_palettely-dmg.png
+mooneye/manual-only,mooneye_manual_sprite_priority.gb,4263C424,158c3a8db105c4c5c4161fb3e2bc92cfa33e0e3ef4ee0ebe2724fc28e04bdcaa,PASS,23040/23040 (diff=0) vs mooneye_manual_sprite_priority-dmg.png
+age-test-roms/halt,age_halt_m0-interrupt-dmgC-cgbBCE.gb,C369E92F,89dbc351352be50ab1e099561decb643d0b6aae5785f6623414240ce7bab8413,FAIL,RAM diff 3/8
+age-test-roms/halt,age_halt_prefetch-dmgC-cgbBCE.gb,8457190B,57a3e5d533857621e0d57b3eaccf2a4c2158ff6f121025e9b8d149a8f3a47153,PASS,RAM diff 0/8
+age-test-roms/halt,age_halt_ei-halt-dmgC-cgbBCE.gb,F673598F,5501692dc81bbe33ba55bb204ed453de864d280a5daa43b1209794fca651f6dd,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+age-test-roms/ly,age_ly-dmgC-cgbBC.gb,7C537AD1,f090f28fa8e632ad3661b953bccfa4e05bcff8c37186a613d2e68546cfc31480,PASS,"regs=(3, 5, 8, 13, 21, 34)"
+age-test-roms/stat-interrupt,age_stat-int-dmgC-cgbBCE.gb,8E7E9C19,f567a5b6d5855ebecf667b8439f8caf0288829d90b8a3db323f50e1a5469491a,FAIL,RAM diff 12/36
+age-test-roms/stat-mode,age_stat-mode-dmgC-cgbBC.gb,16279E35,9343972976dd4555cbd8cbcd6752c7256715de28b2114fe2a6c0fb18bd39bd9b,FAIL,RAM diff 1/112
+age-test-roms/stat-mode-window,age_stat-mode-window-dmgC.gb,9F05F665,b54c7680990263bfa0f22fa4390c9c190ad12fc35c9f8c2a0c0ab7a9832b2b73,FAIL,RAM diff 16/480
+age-test-roms/stat-mode-sprites,age_stat-mode-sprites-dmgC-cgbBCE.gb,85384E21,173ff267a4ecbd2e5bb3bd209f7b08c971900d54382bd6281969c7a3a98507c1,FAIL,RAM diff 85/256
+age-test-roms/oam,age_oam-write-dmgC.gb,87839044,9acc90ea81caa18ecaf369817c90079a4d57bbcfc2ed5c6bbf26223452b82183,FAIL,RAM diff 3/48
+age-test-roms/oam,age_oam-read-dmgC-cgbBC.gb,48829FB2,62010c08c09cb677789e1f8f61c538c790269d29796e0783ad45c5c1977ae234,FAIL,"regs=(0, 107, 20, 6, 152, 16)"
+age-test-roms/vram,age_vram-read-dmgC.gb,E89DBE4C,25b8fe51ed436b037d56742317614aa565d4f6ce5f04e319ea3a4d8e11ea6b6c,PASS,RAM diff 0/48
+age-test-roms/m3-bg,age_m3-bg-bgp.gb,28EC4F85,8e4c9b69843d3277e6815b994769893949e61d076a3fbd814d7c3ebec3e316ec,FAIL,22228/23040 (diff=812) vs age_m3-bg-bgp-dmgC.png
+age-test-roms/m3-bg,age_m3-bg-lcdc.gb,F6E04E2A,b809826cbe370675d8fb173dc56c81db134668b3b844ac15c66033b0b3acb7eb,PASS,17920/23040 (diff=5120) vs age_m3-bg-lcdc-dmgC.png
+age-test-roms/m3-bg,age_m3-bg-scx.gb,11718711,3eb6302ed9c850550504b03c56dd9105dd03c89f2bad1eeeb2fae0a859bf1de5,FAIL,22928/23040 (diff=112) vs age_m3-bg-scx-dmgC.png
