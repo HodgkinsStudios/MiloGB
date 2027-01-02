@@ -8,7 +8,7 @@
 </p>
 <p align="center"><a href="docs/USER_GUIDE.md">Player guide</a> · <a href="docs/BUILDING.md">Build and test</a> · <a href="docs/COMPATIBILITY.md">Cartridge results</a> · <a href="docs/ACCURACY.md">Hardware tests</a> · <a href="docs/RELEASE_NOTES.md">Release notes</a> · <a href="docs/PERFORMANCE.md">Performance</a></p>
 
-MiloGB is a HodgkinsStudios technical showcase for the monochrome Game Boy (DMG). The emulator core, player and command-line interface are written in GNU assembly. They use Linux system calls directly: the single executable contains the assembly core, desktop player and command-line runner, with no ELF interpreter or linked runtime libraries. The desktop player speaks the X11 protocol directly and also has an ANSI terminal mode.
+MiloGB is a HodgkinsStudios technical showcase for the monochrome Game Boy (DMG). The emulator core, player and command-line interface are written in GNU assembly. They use Linux system calls directly: the single executable contains the assembly core, desktop player and command-line runner, with no ELF interpreter or linked runtime libraries. The desktop player speaks the X11 protocol directly, uses exact changed-row updates to reduce screen transfer work, and also has an ANSI terminal mode.
 
 For the separately maintained Game Boy and Game Boy Color emulator, see [CipherGB_GBC](https://github.com/HodgkinsStudios/CipherGB_GBC).
 
@@ -45,7 +45,7 @@ To build the source archive, run `make`, then `./build/milogb`. See [Build and t
 | Cartridge startup | 1,533 / 1,534 unique images classified positive | Includes boot/legal screens and intros; the remaining image requires pass-through hardware. |
 | DMG diagnostic suite | 128 pass, 11 fail, 3 excluded (142 listed) | Results on the tested revisions and recorded fixtures, not a percentage of total hardware accuracy. |
 
-These are historical observations from the original studies. Version 0.1.3 preserves them and adds a real desktop audio output test alongside the diagnostic and transport regressions; see [Performance and regression qualification](docs/PERFORMANCE.md). A positive startup result does not establish title-screen input, completed gameplay, correct sound or persistent saves. Untested games and revisions may exist. Pocket Camera software can start, but camera capture is not emulated. A Game Boy Color-only cartridge is outside this emulator’s target.
+These are historical observations from the original studies. Version 0.1.3 preserves them and adds real desktop audio, fractional deadline and exact display-output tests alongside the diagnostic and transport regressions; see [Performance and regression qualification](docs/PERFORMANCE.md). A positive startup result does not establish title-screen input, completed gameplay, correct sound or persistent saves. Untested games and revisions may exist. Pocket Camera software can start, but camera capture is not emulated. A Game Boy Color-only cartridge is outside this emulator’s target.
 
 - [Cartridge compatibility and individual results](docs/COMPATIBILITY.md)
 - [Diagnostic results, exceptions and known limitations](docs/ACCURACY.md)

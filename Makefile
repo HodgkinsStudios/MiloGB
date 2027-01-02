@@ -62,6 +62,8 @@ test: all core
 	python3 tests/check_player.py
 	python3 tests/check_history.py
 	python3 tests/check_pcm_device.py
+	python3 tests/check_clock.py
+	python3 tests/check_render_damage.py
 
 .PHONY: test-audio-server
 test-audio-server: all

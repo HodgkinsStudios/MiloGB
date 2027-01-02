@@ -58,6 +58,9 @@ msg_x11_stall: .ascii "milogb: display connection stalled or disconnected\n"
 .equ msg_x11_stall_len, (. - msg_x11_stall)
 
 .bss
+.align 16
+x11_menu_snapshot: .space UI_FB_MAX_W*UI_MENU_BAR_H*4
+x11_status_snapshot: .space UI_FB_MAX_W*UI_STATUS_H*4
 .align 8
 x11_buf:           .space 65536
 x11_ev_buf:        .space 4096
@@ -1000,8 +1003,8 @@ ui_x11_present:
     mov edx,dword ptr [r12+UI_WIN_H]
     call ui_x11_resize
 .cache_check:
-    # Every actual guest frame sends its whole viewport. Static background
-    # can stay on the X server only across identical geometry/theme/chrome.
+    # Prior pixels are reused only across identical geometry/theme/chrome.
+    # Each real guest transition still has its own presentation marker.
     cmp byte ptr [r12+UI_DRAW_VIEWPORT],1
     jne .full_invalidate
     cmp dword ptr [r12+UI_MODE],UI_MODE_PLAYING
@@ -1025,6 +1028,13 @@ ui_x11_present:
     mov rax,qword ptr [r12+UI_VP_W]
     cmp rax,qword ptr [r12+UI_XCACHE_RECT+8]
     jne .full_cache
+    xor edx,edx
+    mov r8d,UI_MENU_BAR_H
+    lea r9,[rip+x11_menu_snapshot]
+    mov rdi,r12
+    call x11_bar_changed
+    test eax,eax
+    jz .menu_unchanged
     xor esi,esi
     xor edx,edx
     mov ecx,dword ptr [r12+UI_WIN_W]
@@ -1033,35 +1043,23 @@ ui_x11_present:
     call x11_send_region
     test eax,eax
     jnz .pr_fail
-    # Entire guest interior including outline, clipped to actual buffer.
-    mov esi,dword ptr [r12+UI_VP_X]
-    mov edx,dword ptr [r12+UI_VP_Y]
-    mov ecx,dword ptr [r12+UI_VP_W]
-    mov r8d,dword ptr [r12+UI_VP_H]
-    test esi,esi
-    jz 1f
-    dec esi
-    inc ecx
-1:  test edx,edx
-    jz 2f
-    dec edx
-    inc r8d
-2:  mov eax,dword ptr [r12+UI_WIN_W]
-    sub eax,esi
-    cmp ecx,eax
-    jae 3f
-    inc ecx
-3:  mov eax,dword ptr [r12+UI_WIN_H]
-    sub eax,edx
-    cmp r8d,eax
-    jae 4f
-    inc r8d
-4:  mov rdi,r12
-    call x11_send_region
+.menu_unchanged:
+    # Static composition already exists on this exact X11 window. Send
+    # only changed guest row runs; unchanged pixels remain identical.
+    mov rdi,r12
+    call x11_dirty_rows
     test eax,eax
     jnz .pr_fail
     cmp byte ptr [r12+UI_SHOW_STATUS],0
     je .pr_marker
+    mov edx,dword ptr [r12+UI_WIN_H]
+    sub edx,UI_STATUS_H
+    mov r8d,UI_STATUS_H
+    lea r9,[rip+x11_status_snapshot]
+    mov rdi,r12
+    call x11_bar_changed
+    test eax,eax
+    jz .pr_marker
     xor esi,esi
     mov edx,dword ptr [r12+UI_WIN_H]
     sub edx,UI_STATUS_H
@@ -1087,6 +1085,20 @@ ui_x11_present:
     mov qword ptr [r12+UI_XCACHE_RECT],rax
     mov rax,qword ptr [r12+UI_VP_W]
     mov qword ptr [r12+UI_XCACHE_RECT+8],rax
+    # Start exact snapshot epochs from every complete stable paint.
+    xor edx,edx
+    mov r8d,UI_MENU_BAR_H
+    lea r9,[rip+x11_menu_snapshot]
+    mov rdi,r12
+    call x11_bar_changed
+    cmp byte ptr [r12+UI_SHOW_STATUS],0
+    je .full_image
+    mov edx,dword ptr [r12+UI_WIN_H]
+    sub edx,UI_STATUS_H
+    mov r8d,UI_STATUS_H
+    lea r9,[rip+x11_status_snapshot]
+    mov rdi,r12
+    call x11_bar_changed
 .full_image:
     mov rdi,r12
     xor esi,esi
@@ -1115,6 +1127,83 @@ ui_x11_present:
 .pr_done:
     pop r12
     pop rbx
+    ret
+
+# Compare composed opaque chrome, not parameter guesses. Identical bytes
+# require no wire transfer. A changed bar is copied into its exact snapshot.
+# rdi=UI, edx=y, r8d=height, r9=destination snapshot.
+x11_bar_changed:
+    mov eax,[rdi+UI_WIN_W]
+    imul edx,eax
+    imul eax,r8d
+    mov r11d,eax
+    lea r10,[rip+ui_backbuf]
+    lea r10,[r10+rdx*4]
+    mov rsi,r10
+    mov rdi,r9
+    mov ecx,r11d
+    repe cmpsd
+    jne .bar_copy
+    xor eax,eax
+    ret
+.bar_copy:
+    mov rsi,r10
+    mov rdi,r9
+    mov ecx,r11d
+    rep movsd
+    mov eax,1
+    ret
+
+# Damage runs from the composed 160x144 guest source. Pixel rectangles
+# cover full scaled rows; the unchanged border remains from the full paint.
+# Every guest frame still completes the normal X11 presentation marker.
+x11_dirty_rows:
+    push r12
+    push r13
+    push r14
+    push r15
+    mov r12,rdi
+    xor r13d,r13d
+    mov eax,[r12+UI_VP_H]
+    xor edx,edx
+    mov ecx,DMG_SCREEN_H
+    div ecx
+    mov r14d,eax
+.dirty_find:
+    cmp r13d,DMG_SCREEN_H
+    jae .dirty_ok
+    lea rax,[rip+ui_vp_dirty]
+    cmp byte ptr [rax+r13],0
+    jne .dirty_run
+    inc r13d
+    jmp .dirty_find
+.dirty_run:
+    mov r15d,r13d
+1:  inc r13d
+    cmp r13d,DMG_SCREEN_H
+    jae 2f
+    cmp byte ptr [rax+r13],0
+    jne 1b
+2:  mov esi,[r12+UI_VP_X]
+    mov edx,r15d
+    imul edx,r14d
+    add edx,[r12+UI_VP_Y]
+    mov ecx,[r12+UI_VP_W]
+    mov r8d,r13d
+    sub r8d,r15d
+    imul r8d,r14d
+    mov rdi,r12
+    call x11_send_region
+    test eax,eax
+    jz .dirty_find
+    jmp .dirty_ret
+.dirty_ok:
+    xor eax,eax
+.dirty_ret:
+    pop r15
+    pop r14
+    pop r13
+    pop r12
     ret
 
 # Rectangle transmission: two vectors for full-width strips, one vector

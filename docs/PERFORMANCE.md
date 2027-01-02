@@ -1,5 +1,29 @@
 # Performance and regression qualification
 
+## 0.1.3: full-speed desktop optimization
+
+The baseline for this pass was main revision `a1c3c3b73141fa55c6ee10a9ccbb27b102ac6ab4`, including the audio correction below. A seven-workload CPU profile and isolated alternating APU/PPU experiments informed the optimization. The experimental core changes were not promoted: although exact-state tests passed, they did not demonstrate reliable CPU-time gains. The final guest core is byte-for-byte unchanged.
+
+The improved frontend preserves complete composition and actual frame boundaries. It expands common integer scales with direct pixel stores; retains stable opaque scene regions; repaints changed guest rows; suppresses transfers of identical composed chrome; carries the exact fractional DMG frame interval; and avoids unnecessary division for constant PCM interpolation endpoints.
+
+### Measured frame-processing headroom
+
+Three alternating pairs of 68 real composed frames were compared against the exact R3 frontend. Both versions ran the same generated guest input and synchronized test-only X11 event schedule (menu, pause/resume, resize, reset and expose). Every composed surface matched byte for byte; the protocol peer is not a physical monitor. The child process CPU measurements exclude the peer, and ratios are paired medians. Wire counts are actual X11 image request bytes.
+
+| Workload | Baseline bytes | Optimized bytes | Reduced transfer | Paired CPU speed |
+| --- | ---: | ---: | ---: | ---: |
+| Authored input-responsive scene | 73,775,768 | 22,383,784 | 69.7% | 1.53× |
+| Authored changing timeline scene | 73,775,768 | 63,042,808 | 14.5% | 1.82× |
+
+Individual CPU samples remained noisy on the shared host. One static-scene pair was slower, and a separate 180-frame real-time timeline run over a test protocol peer produced variable measured wall cadence. Three final baseline/candidate paced pairs measured 49.20/48.59, 48.08/47.00 and 46.46/37.72 presentations/s on the competing cloud host, with the same exact guest pixels and converted PCM. These wall measurements do not demonstrate reliable physical full-speed pacing. The bounded deadlines and lower measured transfer and CPU work increase available headroom; a physical computer, speakers and monitor remain necessary for an end-to-end smoothness claim.
+
+### Qualification
+
+- All 2,678 12-frame raw guest diagnostic traces and all 142 indexed results exactly match R3, including clocks, state, framebuffer and source PCM.
+- 4,096 exact assembly fractional deadline intervals at four speed settings. 68 exact complete composed X11-frame checks against forced full redraw, including event/resize/expose invalidation. Live 142-frame rewind/fast-forward controls retain exact viewport and 89,876 individually converted PCM words.
+- The real PulseAudio pipe accepted 126,469 exact guest-derived PCM words with 23 independently matching one-second sink sequences; a separate actual null-sink loopback accepted 162,739 exact words, retaining the prior delayed-credit correction.
+- Unchanged one-file executable, rewind and save state format, raw APU, and direct controller transport. No frame dropping, game-specific speed hacks, linked runtime dependencies or external audio helper.
+
 ## 0.1.3: audio delivery
 
 The 0.1.2 player exported nonzero guest PCM but only attempted the legacy OSS device for live sound. Failure left the desktop silent. Version 0.1.3 delivers the same samples to a local PulseAudio-compatible server or directly to ALSA hardware before trying OSS.

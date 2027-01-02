@@ -26,6 +26,12 @@ The player first opens a local PulseAudio-compatible Unix socket and requests a 
 
 Live audio converts the guest sample clock (4,194,304 / 95 Hz) to the rate actually accepted by the device. A bounded ring queue retries short writes; persistent backpressure pauses guest execution before the next frame rather than silently dropping audio. Live sound follows the chosen transport rate; backwards playback reverses the actual PCM words at each recorded transition. Explicit direction/speed/load/reset changes retire queued host audio, avoiding interpolation across discontinuities. The OSS driver delay estimate, where available, differs from physical speaker playback. The emulated APU and raw PCM export remain unchanged.
 
+## Desktop pacing and presentation
+
+The X11 display sends a complete surface after any resize, expose, menu/modal interruption, theme or viewport geometry change. Consecutive stable gameplay frames retain the opaque background and border. Raw guest rows are compared against the prior 160 × 144 source and palette, then expanded and transmitted only where pixels differ; the menu and status bars are compared using their exact rendered pixels. All guest frames execute and each presentation terminates with an ordered X11 request marker, including identical frames. This marker is not a physical refresh timestamp.
+
+Host deadlines use the original 70,224-clock frame period at 4,194,304 Hz and carry its fractional nanosecond remainder across ordinary iterations at each transport rate. The guest APU/PPU/CPU clock model is unchanged. A host stall can defer an emulation transition rather than skip a frame or discard queued PCM.
+
 ## Transport and host state
 
 The 600-entry anonymous RAM history stores each exact pre-frame core snapshot with the corresponding generated PCM. A reverse transition pops and restores that state, then reverses the PCM words; resuming forward branches from the restored state. The history is not written to disk. ROM mounting is transactional and only successful replacement, reset or load invalidates the timeline. Five legacy save slots retain the raw 81,920-byte format and use atomic writes. Raw legacy files still have no ROM hash; same-cartridge use is required.

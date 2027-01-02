@@ -477,6 +477,11 @@ ui_audio_submit:
     ja .push_fail               # defensive; prepare reserved the maximum
     mov eax,r11d
     sub eax,r10d
+    # Constant adjacent samples (and exact phase-zero boundaries) need
+    # no division; the existing integer interpolation result is identical.
+    jz .sample_direct
+    test r8d,r8d
+    jz .sample_direct
     cdqe
     mov ecx,r8d
     imul rax,rcx
@@ -485,6 +490,10 @@ ui_audio_submit:
     idiv rcx
     mov ecx,r11d
     sub ecx,eax
+    jmp .sample_store
+.sample_direct:
+    mov ecx,r11d
+.sample_store:
     mov word ptr [r14+rdi],cx
     add edi,2
     and edi,AUDIO_CAP-1

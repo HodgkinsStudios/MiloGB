@@ -1278,12 +1278,17 @@ ui_entry:
     cmp     byte ptr [r12+UI_PACE_CHANGED],0
     je      .pace_increment
     mov     byte ptr [r12+UI_PACE_CHANGED],0
+    mov     dword ptr [r12+UI_PERIOD_FRAC],0
     mov     rax,qword ptr [rip+ts_now]
     mov     qword ptr [r12+UI_NEXT_FRAME_SEC],rax
     mov     rax,qword ptr [rip+ts_now+8]
     mov     qword ptr [r12+UI_NEXT_FRAME_NSEC],rax
 .pace_increment:
     mov     rax, qword ptr [r12 + UI_NEXT_FRAME_NSEC]
+    # 70224 ticks / 4194304 Hz = 16742706 + 306/1024 ns.
+    # Carry the fraction exactly, including half/quarter and twice speed,
+    # rather than accumulating truncation across millions of deadlines.
+    call ui_pace_fraction
     add     rax, qword ptr [r12+UI_FRAME_PERIOD]
     cmp     rax, 1000000000
     jb      1f
@@ -1300,6 +1305,7 @@ ui_entry:
     shl     rdx,2
     cmp     rcx,rdx
     jle     .sleep_retry
+    mov     dword ptr [r12+UI_PERIOD_FRAC],0
     mov     rax, qword ptr [rip + ts_now]
     mov     qword ptr [r12 + UI_NEXT_FRAME_SEC], rax
     mov     rax, qword ptr [rip + ts_now + 8]
@@ -1347,3 +1353,28 @@ ui_entry:
     mov     edi, 1
     mov     eax, SYS_EXIT
     syscall
+
+
+# Internal deadline carry: r12 points to UI and rax contains nanoseconds.
+# The four nominal periods differ only by power-of-two transport ratios.
+ui_pace_fraction:
+    mov ecx,306
+    mov rdx,qword ptr [r12+UI_FRAME_PERIOD]
+    cmp rdx,FRAME_PERIOD_NS
+    je .fraction_apply
+    jb .fraction_fast
+    shl ecx,1
+    cmp rdx,(FRAME_PERIOD_NS*2)
+    jbe .fraction_apply
+    shl ecx,1
+    jmp .fraction_apply
+.fraction_fast:
+    shr ecx,1
+.fraction_apply:
+    add ecx,dword ptr [r12+UI_PERIOD_FRAC]
+    mov edx,ecx
+    and ecx,1023
+    mov dword ptr [r12+UI_PERIOD_FRAC],ecx
+    shr edx,10
+    add rax,rdx
+    ret

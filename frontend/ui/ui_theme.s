@@ -182,6 +182,12 @@ ab_table:
     .quad str_ab_5, str_ab_6, str_ab_7
 
 .bss
+.align 16
+.global ui_vp_dirty
+ui_vp_dirty: .space DMG_SCREEN_H
+ui_vp_previous: .space DMG_SCREEN_W*DMG_SCREEN_H
+ui_vp_palette: .long 0
+ui_vp_reuse: .byte 0
 .align 8
 ui_num_buf:   .space 16
 
@@ -377,16 +383,9 @@ ui_draw_gb_viewport:
     push    r15
     mov     r12, rdi
     mov     r13, rsi
+    mov byte ptr [rip+ui_vp_reuse],0
     call    ui_get_theme_ptr
     mov     r14, rax
-
-    mov     rdi, r12
-    xor     esi, esi
-    xor     edx, edx
-    mov     ecx, dword ptr [r12 + UI_WIN_W]
-    mov     r8d, dword ptr [r12 + UI_WIN_H]
-    mov     r9d, dword ptr [r14 + 0]
-    call    ui_draw_fill_rect
 
     mov ebx,dword ptr [r12+UI_SCALE]
     cmp byte ptr [r12+UI_FULLSCREEN],0
@@ -406,14 +405,14 @@ ui_draw_gb_viewport:
     cmp byte ptr [r12+UI_SHOW_STATUS],0
     je 3f
     sub eax,UI_STATUS_H
-3:  jle .vp_done
+3:  jle .vp_blank
     xor edx,edx
     mov ecx,DMG_SCREEN_H
     div ecx
     cmp ebx,eax
     cmova ebx,eax
     test ebx,ebx
-    jz .vp_done
+    jz .vp_blank
     mov r15d,DMG_SCREEN_W
     imul r15d,ebx
     mov     eax, DMG_SCREEN_H
@@ -438,7 +437,42 @@ ui_draw_gb_viewport:
     mov dword ptr [r12+UI_VP_H],eax
     push    rcx
     push    rdx
-
+    cmp dword ptr [r12+UI_BACKEND],UI_BACKEND_X11
+    jne .vp_full_clear
+    cmp dword ptr [r12+UI_MODE],UI_MODE_PLAYING
+    jne .vp_full_clear
+    cmp dword ptr [r12+UI_OPEN_MENU],0
+    jge .vp_full_clear
+    cmp byte ptr [r12+UI_XCACHE_VALID],1
+    jne .vp_full_clear
+    mov al,byte ptr [r12+UI_THEME]
+    cmp al,byte ptr [r12+UI_XCACHE_THEME]
+    jne .vp_full_clear
+    mov al,byte ptr [r12+UI_SHOW_STATUS]
+    cmp al,byte ptr [r12+UI_XCACHE_STATUS]
+    jne .vp_full_clear
+    mov rax,qword ptr [r12+UI_WIN_W]
+    cmp rax,qword ptr [r12+UI_XCACHE_DIMENSIONS]
+    jne .vp_full_clear
+    mov rax,qword ptr [r12+UI_VP_X]
+    cmp rax,qword ptr [r12+UI_XCACHE_RECT]
+    jne .vp_full_clear
+    mov rax,qword ptr [r12+UI_VP_W]
+    cmp rax,qword ptr [r12+UI_XCACHE_RECT+8]
+    jne .vp_full_clear
+    # Same stable opaque scene: bars will repaint and the viewport will
+    # update below. Other pixels are already exactly the background/outline.
+    mov eax,dword ptr [r12+UI_PALETTE]
+    and eax,3
+    cmp eax,dword ptr [rip+ui_vp_palette]
+    jne .vp_after_outline
+    mov byte ptr [rip+ui_vp_reuse],1
+    jmp .vp_after_outline
+.vp_full_clear:
+    call .vp_fill_background
+    mov     ecx,dword ptr [r12+UI_VP_X]
+    mov     edx,dword ptr [r12+UI_VP_Y]
+    mov     eax,dword ptr [r12+UI_VP_H]
     mov     rdi, r12
     lea     esi, [ecx - 1]
     lea     edx, [edx - 1]
@@ -447,12 +481,14 @@ ui_draw_gb_viewport:
     mov     r9d, dword ptr [r14 + 12]
     call    draw_rect_outline
 
+.vp_after_outline:
     pop     r9
     pop     r8
     pop     r10
 
     mov     eax, dword ptr [r12 + UI_PALETTE]
     and     eax, 3
+    mov dword ptr [rip+ui_vp_palette],eax
     shl     eax, 4
     lea     r11, [rip + ui_palettes]
     add     r11, rax
@@ -467,7 +503,44 @@ ui_draw_gb_viewport:
     mov     r9d, DMG_SCREEN_H
 .vp_y:
     mov     r10, rdi                 # first expanded row
+    mov eax,DMG_SCREEN_H
+    sub eax,r9d
+    lea r8,[rip+ui_vp_dirty]
+    mov byte ptr [r8+rax],1
+    imul ecx,eax,DMG_SCREEN_W
+    lea r8,[rip+ui_vp_previous]
+    add r8,rcx
+    cmp byte ptr [rip+ui_vp_reuse],0
+    je .vp_update_row
+    mov rsi,r13
+    mov rdi,r8
+    mov ecx,DMG_SCREEN_W/8
+    repe cmpsq
+    jne .vp_update_row
+    # Raw 160-byte row and palette exactly match prior valid composition.
+    # Retain its pixels and signal no X11 damage, but never skip guest work.
+    lea r8,[rip+ui_vp_dirty]
+    mov byte ptr [r8+rax],0
+    add r13,DMG_SCREEN_W
+    mov eax,r14d
+    imul eax,ebx
+    lea rdi,[r10+rax]
+    jmp .vp_next_y
+.vp_update_row:
+    mov rsi,r13
+    mov rdi,r8
+    mov ecx,DMG_SCREEN_W/8
+    rep movsq
+    mov rdi,r10
     mov     r8d, DMG_SCREEN_W
+    cmp     ebx,3
+    je      .vp_x3
+    cmp     ebx,2
+    je      .vp_x2
+    cmp     ebx,1
+    je      .vp_x1
+    cmp     ebx,4
+    je      .vp_x4
 .vp_x:
     movzx   eax, byte ptr [r13]
     inc     r13
@@ -477,6 +550,39 @@ ui_draw_gb_viewport:
     rep     stosd
     dec     r8d
     jnz     .vp_x
+    jmp     .vp_row_ready
+
+# The fixed integer scales dominate normal windowed play. Expand the same
+# masked palette word with direct stores, avoiding a short REP per pixel.
+.macro FAST_ROW label,scale
+.vp_x\label:
+    movzx eax,byte ptr [r13]
+    inc r13
+    and eax,3
+    mov eax,dword ptr [r11+rax*4]
+.if \scale == 1
+    mov [rdi],eax
+.else
+    mov ecx,eax
+    shl rax,32
+    or rax,rcx
+    mov [rdi],rax
+.if \scale == 3
+    mov [rdi+8],ecx
+.elseif \scale == 4
+    mov [rdi+8],rax
+.endif
+.endif
+    add rdi,4*\scale
+    dec r8d
+    jnz .vp_x\label
+    jmp .vp_row_ready
+.endm
+FAST_ROW 1,1
+FAST_ROW 2,2
+FAST_ROW 3,3
+FAST_ROW 4,4
+.vp_row_ready:
     lea     rdi, [r10 + r14]
     mov     edx, ebx
     dec     edx
@@ -492,6 +598,20 @@ ui_draw_gb_viewport:
 .vp_next_y:
     dec     r9d
     jnz     .vp_y
+    jmp .vp_done
+.vp_blank:
+    call .vp_fill_background
+    jmp .vp_done
+.vp_fill_background:
+    mov     rdi, r12
+    xor     esi, esi
+    xor     edx, edx
+    mov     ecx, dword ptr [r12 + UI_WIN_W]
+    mov     r8d, dword ptr [r12 + UI_WIN_H]
+    mov     r9d, dword ptr [r14 + 0]
+    call    ui_draw_fill_rect
+
+    ret
 .vp_done:
     pop     r15
     pop     r14

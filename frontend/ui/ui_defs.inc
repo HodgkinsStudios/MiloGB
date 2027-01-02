@@ -289,4 +289,5 @@
 .equ UI_XCACHE_RECT,       0x0958
 .equ UI_XCACHE_DIMENSIONS, 0x0968
 .equ UI_EXIT_CODE,         0x0970
+.equ UI_PERIOD_FRAC,      0x0974  # fractional ns remainder (1/1024 ns)
 .equ UI_STATE_SIZE,        0x0978

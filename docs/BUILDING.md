@@ -25,3 +25,6 @@ The player image is a P6 PPM of the composed interface, not a raw Game Boy frame
 ## Desktop audio test
 
 On a host with PulseAudio, pactl and parec installed, run `make test-audio-server`. This starts a private server with a null output, plays the generated cartridge through the actual packaged player path and records its monitor. It does not touch your desktop sound settings or require speakers. Under X11 it uses the graphical frontend; without a display the same player uses its terminal backend. PulseAudio and its diagnostic tools are test-only. CI runs this check under a virtual X11 display. The ordinary `make test` includes the raw ALSA device-interface check and needs no audio service.
+
+
+The ordinary test target also runs `check_clock.py` against the actual assembly deadline carry and `check_render_damage.py` against a test-only X11 protocol peer. The latter compares the complete composed surface of the damage renderer with forced full redraw, including menu events, pause/resume, reset, expose and resizing. Neither test endpoint is included in the production build.
