@@ -1,6 +1,6 @@
 # Hardware tests
 
-The archived DMG diagnostic study lists **142 test images: 128 passed, 11 failed and 3 were excluded**. This is 128 / 139 (92.09%) among entries counted by the original study. The [complete ledger](data/diagnostics.csv) records each suite, test name, CRC32, SHA-256, verdict and diagnostic detail. These results predate v0.1.0. They remain the original ledger. The v0.1.1 and v0.1.2 same-input regressions reran all available indexed fixtures and a separate broad diagnostic inventory; see [Performance and regression qualification](PERFORMANCE.md).
+The archived DMG diagnostic study lists **142 test images: 128 passed, 11 failed and 3 were excluded**. This is 128 / 139 (92.09%) among entries counted by the original study. The [complete ledger](data/diagnostics.csv) records each suite, test name, CRC32, SHA-256, verdict and diagnostic detail. These results predate v0.1.0. They remain the original ledger. The v0.1.1, v0.1.2 and v0.1.3 same-input regressions reran all available indexed fixtures and a separate broad diagnostic inventory; see [Performance and regression qualification](PERFORMANCE.md).
 
 ## What the result does and does not establish
 

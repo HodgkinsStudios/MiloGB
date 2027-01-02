@@ -2,7 +2,7 @@
 .include "core/defs.inc"
 .include "frontend/ui/ui_defs.inc"
 
-# OSS live playback. The core sample clock remains one sample per 95 T.
+# Host audio routing. The core sample clock remains one sample per 95 T.
 # A rational rate converter bridges that clock to the device's accepted rate;
 # source PCM and offline export remain unchanged. A bounded byte queue handles
 # short writes (including odd byte counts), EINTR and device backpressure.
@@ -36,7 +36,9 @@ audio_phase:  .long 0
 audio_step:   .long 0
 audio_prev:   .long 0
 audio_first:  .long 0
+audio_backend: .long 0      # 1 Pulse native, 2 ALSA PCM, 3 OSS
 audio_fault:  .long 0
+audio_started: .long 0
 audio_poll:   .space 8
 
 .text
@@ -49,6 +51,8 @@ audio_poll:   .space 8
 ui_audio_reset:
     push rbx
     mov rbx,rdi
+    push r12
+    mov r12,[rip+audio_epoch_submitted]
     call audio_delay
     mov eax,dword ptr [rip+audio_count]
     add qword ptr [rip+audio_discarded_sw],rax
@@ -60,26 +64,48 @@ ui_audio_reset:
 1:  call audio_clear
     mov edi,dword ptr [rbx+UI_AUDIO_FD]
     test edi,edi
-    js .reset_done
-    mov eax,SYS_IOCTL
+    js .reset_retry
+    cmp dword ptr [rip+audio_backend],1
+    jne 1f
+    # Disconnecting a local stream atomically retires its server queue.
+    # A fresh stream with no queued or staged packet is already at its start.
+    or r12,r12
+    jnz .reset_reopen
+    cmp dword ptr [rip+audio_fault],0
+    jne .reset_reopen
+    call pulse_clean
+    test eax,eax
+    jnz .reset_done
+    jmp .reset_reopen
+1:  cmp dword ptr [rip+audio_backend],2
+    jne 2f
+    call pcm_reset
+    jmp 3f
+2:  mov eax,SYS_IOCTL
     mov esi,SNDCTL_DSP_RESET
     xor edx,edx
     syscall
-    test eax,eax
+3:  test eax,eax
     js .reset_reopen
     mov dword ptr [rip+audio_fault],0
     jmp .reset_done
 .reset_reopen:
     # Cannot prove queued old audio was discarded on this descriptor. Close
-    # it rather than continuing to feed a stale timeline; renegotiate OSS.
+    # it rather than continuing to feed a stale timeline; renegotiate the host output.
     mov edi,dword ptr [rbx+UI_AUDIO_FD]
     mov eax,SYS_CLOSE
     syscall
     mov dword ptr [rbx+UI_AUDIO_FD],-1
+.reset_retry:
+    cmp dword ptr [rip+audio_started],0
+    je .reset_done
+    cmp dword ptr [rbx+UI_MUTED],0
+    jne .reset_done
     mov rdi,rbx
     call ui_audio_init
 .reset_done:
     xor eax,eax
+    pop r12
     pop rbx
     ret
 
@@ -98,6 +124,8 @@ audio_clear:
 # Query driver queued bytes, not physical loudspeaker output. Monotone
 # estimated consumed bytes are valid only when the device supports this.
 audio_delay:
+    cmp dword ptr [rip+audio_backend],3
+    jne .delay_unknown
     mov edi,dword ptr [rbx+UI_AUDIO_FD]
     test edi,edi
     js .delay_unknown
@@ -161,6 +189,7 @@ ui_audio_set_transport:
     ret
 
 ui_audio_init:
+    mov dword ptr [rip+audio_started],1
     push rbx
     mov rbx, rdi
     call audio_clear
@@ -168,6 +197,22 @@ ui_audio_init:
     mov dword ptr [rbx + UI_AUDIO_FD], -1
     cmp byte ptr [rbx + UI_NO_AUDIO], 0
     jne .off
+    mov rdi,rbx
+    call pulse_open
+    test eax,eax
+    js 1f
+    mov [rbx+UI_AUDIO_FD],eax
+    mov dword ptr [rip+audio_backend],1
+    mov eax,48000
+    jmp .rate_ok
+1:  call pcm_open
+    test eax,eax
+    js 2f
+    mov [rbx+UI_AUDIO_FD],eax
+    mov dword ptr [rip+audio_backend],2
+    mov eax,edx
+    jmp .rate_ok
+2:  mov dword ptr [rip+audio_backend],3
     mov eax, SYS_OPEN
     lea rdi, [rip + dev_dsp_path]
     mov esi, (O_WRONLY | O_NONBLOCK)
@@ -204,6 +249,7 @@ ui_audio_init:
     jb .bad
     cmp eax, 96000
     ja .bad
+.rate_ok:
     imul eax, DMG_SAMPLE_PERIOD
     mov dword ptr [rip + audio_base_step], eax
     mov dword ptr [rip + audio_step], eax
@@ -251,9 +297,17 @@ ui_audio_flush:
     sub eax,ecx
     cmp edx,eax
     cmova edx,eax
-    mov eax,SYS_WRITE
+    cmp dword ptr [rip+audio_backend],1
+    jne 1f
+    call pulse_write
+    jmp 3f
+1:  cmp dword ptr [rip+audio_backend],2
+    jne 2f
+    call pcm_write
+    jmp 3f
+2:  mov eax,SYS_WRITE
     syscall
-    cmp rax, -4
+3:  cmp rax, -4
     je .flush_loop
     cmp rax, -11
     je .flush_ok
@@ -297,7 +351,12 @@ ui_audio_prepare:
     jbe .prep_ok
     mov eax, dword ptr [rbx + UI_AUDIO_FD]
     mov dword ptr [rip + audio_poll], eax
-    mov dword ptr [rip + audio_poll+4], 4
+    mov ecx,4
+    cmp dword ptr [rip+audio_backend],1
+    jne 5f
+    call pulse_poll_events
+    mov ecx,eax
+5:  mov dword ptr [rip + audio_poll+4],ecx
     mov eax, SYS_POLL
     lea rdi, [rip + audio_poll]
     mov esi, 1
@@ -439,6 +498,14 @@ ui_audio_submit:
     pop r13
     pop r12
     pop rbx
+    ret
+
+# A hard device error needs a fresh output when the user explicitly resumes.
+# Ordinary backpressure keeps the queued timeline intact and retries in place.
+.global ui_audio_retry
+ui_audio_retry:
+    cmp dword ptr [rip+audio_fault],0
+    jne ui_audio_reset
     ret
 
 ui_audio_close:

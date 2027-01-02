@@ -10,7 +10,7 @@ MiloGB consists of one assembly core and two assembly frontends linked into a si
 | `core/ppu.s`, `core/apu.s` | LCD rendering and sound generation |
 | `core/timer.s`, `core/joypad.s` | Divider, timer and joypad input |
 | `frontend/main.s` | Command-line execution, serial reports and frame/audio export |
-| `frontend/ui/` | Native X11 protocol and terminal backends, software rasterizer, input, OSS output and session tools |
+| `frontend/ui/` | Native X11 protocol and terminal backends, software rasterizer, input, PulseAudio protocol, ALSA and OSS output, and session tools |
 
 ## Using the core
 
@@ -22,7 +22,9 @@ Create an emulator with `milogb_create`, then call `milogb_load_rom` with a call
 
 The CPU advances timer, PPU and APU on each master T-cycle in the original order. Specialized one-dot entry points eliminate generic loop setup without batching or skipping guest work. The rasterizer expands each 160-pixel line once and copies the vertical repetitions; X11 sends each existing image request using two scatter/gather vectors. At normal speed the desktop runs one guest frame per presentation against an absolute monotonic deadline. Fast-forward requests twice that cadence without skipping a guest frame or image; reverse consumes one recorded transition per normal-rate presentation. The FPS counter measures completed guest frames, not UI redraws.
 
-Live OSS audio converts the guest sample clock (4,194,304 / 95 Hz) to the rate actually accepted by the device. A bounded ring queue retries short writes; persistent backpressure pauses guest execution before the next frame rather than silently dropping audio. Live sound follows the chosen transport rate; backwards playback reverses the actual PCM words at each recorded transition. Explicit direction/speed/load/reset changes retire queued host audio, avoiding interpolation across discontinuities. The OSS driver delay estimate, where available, differs from physical speaker playback. The emulated APU and raw PCM export remain unchanged.
+The player first opens a local PulseAudio-compatible Unix socket and requests a 48 kHz mono stream on the default output. Device routing stays with the desktop. Without the service, it tries direct ALSA PCM devices (48 or 44.1 kHz, stereo or mono), then legacy OSS. The ALSA stereo path duplicates each mono sample into both channels. The production executable uses neither a helper process nor an audio client library.
+
+Live audio converts the guest sample clock (4,194,304 / 95 Hz) to the rate actually accepted by the device. A bounded ring queue retries short writes; persistent backpressure pauses guest execution before the next frame rather than silently dropping audio. Live sound follows the chosen transport rate; backwards playback reverses the actual PCM words at each recorded transition. Explicit direction/speed/load/reset changes retire queued host audio, avoiding interpolation across discontinuities. The OSS driver delay estimate, where available, differs from physical speaker playback. The emulated APU and raw PCM export remain unchanged.
 
 ## Transport and host state
 

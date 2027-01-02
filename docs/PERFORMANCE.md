@@ -1,4 +1,20 @@
-# Performance and regression qualification — 0.1.2
+# Performance and regression qualification
+
+## 0.1.3: audio delivery
+
+The 0.1.2 player exported nonzero guest PCM but only attempted the legacy OSS device for live sound. Failure left the desktop silent. Version 0.1.3 delivers the same samples to a local PulseAudio-compatible server or directly to ALSA hardware before trying OSS.
+
+| Check | Result |
+| --- | --- |
+| Real server and mixer | PulseAudio 17 accepted the interactive player's 48 kHz mono stream. All 71,471 submitted samples matched an independent conversion of the CLI’s original guest PCM. A private pipe-sink recording contained 48,000 consecutive samples identical to that stream. The source was the authored integration cartridge. |
+| Raw ALSA interface | A deterministic PCM device peer verified card/device search, rate fallback, stereo duplication, partial transfer, underrun recovery and discontinuity reset. |
+| Guest regressions vs. 0.1.2 | All 2,678 short diagnostic traces matched, including guest state, framebuffer and original PCM. All 142 indexed records matched: 139 passes under the distributed runner and three outside the tested hardware profile. |
+| Rewind | 610 forward transitions and 600 reverse transitions retained exact state and original PCM. |
+| Packaging | One x86-64 ELF with no interpreter or dynamic library dependency. No change to the guest instruction or sound-generation paths. |
+
+The local test supplied a private connected descriptor to the player because the test host cannot open a listening Unix socket. The server protocol, rate conversion and audio stream were real. A separate `make test-audio-server` exercises the **unmodified** executable and normal socket discovery on an ordinary Linux host. No physical ALSA device, speakers or PipeWire daemon were present for local qualification. A digital sink measurement is not a measurement at the loudspeaker or a new end-to-end frame-pacing benchmark.
+
+## 0.1.2: desktop and transport
 
 ## Final single-file workflow qualification
 

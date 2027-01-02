@@ -1,4 +1,4 @@
-# MiloGB — Pure x86-64 ASM Original Game Boy (DMG) Emulator (v0.1.2)
+# MiloGB — Pure x86-64 ASM Original Game Boy (DMG) Emulator (v0.1.3)
 # GNU as and ld; Linux x86-64 syscalls without a libc dependency.
 
 AS       := as
@@ -13,7 +13,7 @@ FRONT_OBJ := $(BUILD)/frontend_main.o
 ENTRY_OBJ := $(BUILD)/frontend_entry.o
 FRONT_BIN := $(BUILD)/milogb
 
-UI_SRC := frontend/ui/draw.s frontend/ui/romload.s frontend/ui/x11.s frontend/ui/tty.s frontend/ui/audio.s frontend/ui/features.s frontend/ui/persist.s frontend/ui/picker.s frontend/ui/path_entry.s frontend/ui/history.s frontend/ui/input_cfg.s frontend/ui/ui_theme.s frontend/ui/ui_main.s
+UI_SRC := frontend/ui/draw.s frontend/ui/romload.s frontend/ui/x11.s frontend/ui/tty.s frontend/ui/audio.s frontend/ui/pulse.s frontend/ui/alsa.s frontend/ui/features.s frontend/ui/persist.s frontend/ui/picker.s frontend/ui/path_entry.s frontend/ui/history.s frontend/ui/input_cfg.s frontend/ui/ui_theme.s frontend/ui/ui_main.s
 UI_OBJ := $(patsubst frontend/ui/%.s,$(BUILD)/ui_%.o,$(UI_SRC))
 
 
@@ -61,6 +61,11 @@ test: all core
 
 	python3 tests/check_player.py
 	python3 tests/check_history.py
+	python3 tests/check_pcm_device.py
+
+.PHONY: test-audio-server
+test-audio-server: all
+	python3 tests/check_desktop_audio.py
 
 clean:
 	rm -rf $(BUILD)

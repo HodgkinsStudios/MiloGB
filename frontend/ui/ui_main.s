@@ -19,7 +19,7 @@ msg_help:
     .ascii "  --scale <1..4>         Integer pixel scale (default: 3; fit to display)\n"
     .ascii "  --palette <0..3>       0=DMG, 1=Pocket, 2=Amber, 3=B&W\n"
     .ascii "  --theme <0|1>          0=Dark (default), 1=Light\n"
-    .ascii "  --no-audio             Disable /dev/dsp OSS audio\n"
+    .ascii "  --no-audio             Disable host audio output\n"
     .ascii "  --welcome              Start on welcome screen\n"
     .ascii "  --path-entry           Start with manual ROM path entry\n"
     .ascii "  --input-cfg            Open input configuration screen\n"
@@ -59,6 +59,9 @@ env_xauth:     .asciz "XAUTHORITY="
 env_home:      .asciz "HOME="
 
 str_picker_error: .asciz "File chooser failed; previous game kept"
+str_no_output: .asciz "No audio output available; check your sound settings"
+str_no_output_log: .ascii "MiloGB: no local desktop sound server, available ALSA PCM or OSS output. Check the desktop sound settings.\n"
+.equ NO_OUTPUT_LEN,.-str_no_output_log
 str_audio_pause: .asciz "Audio output stalled; paused (mute or resume)"
 sigpipe_ignore: .quad 1,0,0,0
 str_toast_win: .asciz "Mode: Windowed"
@@ -257,7 +260,11 @@ exec_cmd:
     je      .ec_done
     cmp     dword ptr [r12 + UI_MODE], UI_MODE_PAUSE
     jne     41f
-    mov     dword ptr [r12 + UI_MODE], UI_MODE_PLAYING
+    cmp byte ptr [r12+UI_AUDIO_STALL],0
+    je 42f
+    mov rdi,r12
+    call ui_audio_retry
+42: mov     dword ptr [r12 + UI_MODE], UI_MODE_PLAYING
     jmp     .ec_done
 41: mov     byte ptr [r12+UI_AUDIO_STALL],0
     mov     dword ptr [r12 + UI_MODE], UI_MODE_PAUSE
@@ -742,7 +749,19 @@ ui_entry:
 .backend_ready:
     mov     rdi, r12
     call    ui_audio_init
-
+    test eax,eax
+    jns 1f
+    cmp byte ptr [r12+UI_NO_AUDIO],0
+    jne 1f
+    lea rsi,[rip+str_no_output]
+    mov rdi,r12
+    call ui_toast
+    mov eax,SYS_WRITE
+    mov edi,2
+    lea rsi,[rip+str_no_output_log]
+    mov edx,NO_OUTPUT_LEN
+    syscall
+1:
     mov     eax, SYS_CLOCK_GETTIME
     mov     edi, CLOCK_MONOTONIC
     lea     rsi, [r12 + UI_NEXT_FRAME_SEC]

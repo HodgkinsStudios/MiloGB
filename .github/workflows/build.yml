@@ -15,3 +15,9 @@ jobs:
         run: |
           ./build/milogb --tty --no-audio --headless-frames 3 --dump-ui build/player.ppm build/test_rom.gb </dev/null >/dev/null
           test -s build/player.ppm
+
+      - name: Test the interactive player with a real desktop audio server
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils xvfb xauth
+          xvfb-run -a make test-audio-server

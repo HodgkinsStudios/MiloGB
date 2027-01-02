@@ -1,4 +1,12 @@
-# MiloGB 0.1.2 prerelease
+# MiloGB 0.1.3 prerelease
+
+**Linux x86-64 · Original Game Boy (DMG)**
+
+Fixed silent gameplay on systems that do not provide the legacy OSS sound device. The player now tries the desktop audio service first, then ALSA hardware and finally OSS. Opening a ROM at launch no longer opens the sound stream twice. If no output is available, MiloGB reports that on screen and on standard error.
+
+The player and its audio backends are still one statically linked assembly executable. The emulated APU, raw audio export, save format, rewind history and transport controls are unchanged. See [Audio and regression qualification](PERFORMANCE.md) for verified results and hardware-test limits.
+
+## Previous release: 0.1.2
 
 **Target:** Linux x86-64, original monochrome Game Boy (DMG).
 

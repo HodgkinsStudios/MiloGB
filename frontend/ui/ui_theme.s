@@ -140,7 +140,7 @@ str_modal_ok: .asciz "ESC OR CLICK TO CLOSE"
 
 # About modal
 str_ab_title: .asciz "ABOUT MILOGB"
-str_ab_1:     .asciz "MILOGB V0.1.2 - PURE X86-64 GAS"
+str_ab_1:     .asciz "MILOGB V0.1.3 - PURE X86-64 GAS"
 str_ab_2:     .asciz "NO LIBC OR TOOLKIT LINKAGE"
 str_ab_3:     .asciz "CORE: STATIC ASM (ZERO ELF DEPENDENCIES)"
 str_ab_4:     .asciz "UI: RAW X11 / ANSI TTY (SINGLE EXECUTABLE)"

@@ -20,3 +20,8 @@ make test
 ```
 
 The player image is a P6 PPM of the composed interface, not a raw Game Boy frame. For other test cartridges and comparison images, see [the separate diagnostic runner](ACCURACY.md). ROMs and reference screenshots are not distributed. The optional GitHub Actions workflow builds and runs the generated smoke test; it has no release or publish step.
+
+
+## Desktop audio test
+
+On a host with PulseAudio, pactl and parec installed, run `make test-audio-server`. This starts a private server with a null output, plays the generated cartridge through the actual packaged player path and records its monitor. It does not touch your desktop sound settings or require speakers. Under X11 it uses the graphical frontend; without a display the same player uses its terminal backend. PulseAudio and its diagnostic tools are test-only. CI runs this check under a virtual X11 display. The ordinary `make test` includes the raw ALSA device-interface check and needs no audio service.
