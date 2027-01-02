@@ -3,7 +3,7 @@
 
 .section .rodata
 usage_msg:
-    .ascii "MiloGB CLI v0.1.0\n"
+    .ascii "MiloGB CLI v0.1.1\n"
     .ascii "Usage:\n"
     .ascii "  milogb [options] <rom.gb>\n"
     .ascii "Options:\n"

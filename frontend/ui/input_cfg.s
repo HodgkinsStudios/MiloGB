@@ -18,7 +18,6 @@ dir_mgb:        .asciz "/.local/share/HodgkinsStudios/MiloGB"
 dir_fallback:   .asciz ".local/share/HodgkinsStudios/MiloGB"
 sub_savestate:  .asciz "/SaveState"
 sub_shots:      .asciz "/Screenshots"
-sub_tas:        .asciz "/TAS"
 sub_config:     .asciz "/config"
 cfg_rel_path:   .asciz "/config/input.cfg"
 cfg_magic:      .ascii "MGBCFG1\0"
@@ -134,7 +133,7 @@ ic_strcat:
 # ------------------------------------------------------------------------------
 # ui_data_init(state [rdi])
 # Sets UI_DATA_DIR to "$HOME/.local/share/HodgkinsStudios/MiloGB" and creates
-# SaveState/, Screenshots/, TAS/, config/ subdirectories.
+# SaveState/, Screenshots/, config/ subdirectories.
 # ------------------------------------------------------------------------------
 ui_data_init:
     push    rbx
@@ -188,7 +187,7 @@ ui_data_init:
 .di_subdirs:
     xor     r10d, r10d
 .di_sub_loop:
-    cmp     r10d, 4
+    cmp     r10d, 3
     jge     .di_done
     push    r10
     lea     rdi, [rip + ic_tmp_path]
@@ -215,7 +214,7 @@ f_d1: .asciz ".local/share"
 f_d2: .asciz ".local/share/HodgkinsStudios"
 .align 8
 sub_list_home: .quad dir_local, dir_share, dir_hs, dir_mgb
-sub_list_app:  .quad sub_savestate, sub_shots, sub_tas, sub_config
+sub_list_app:  .quad sub_savestate, sub_shots, sub_config
 
 .text
 # ------------------------------------------------------------------------------

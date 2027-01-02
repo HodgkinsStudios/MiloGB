@@ -282,6 +282,7 @@ ui_load_rom_file:
     push    r14
     mov     r12, rdi               # state
     mov     r13, rsi               # path
+    call    ui_audio_reset
 
     # Unmap previous ROM if mapped
     mov     rax, [r12 + UI_ROM_PTR]

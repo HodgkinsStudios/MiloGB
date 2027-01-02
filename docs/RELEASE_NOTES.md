@@ -1,20 +1,22 @@
-# MiloGB 0.1.0 prerelease
+# MiloGB 0.1.1 prerelease
 
-**Target:** Linux x86-64. **Scope:** first public-facing distribution candidate. The version string now agrees across the CLI, core, About dialog and documentation. This packaging pass does not change emulated CPU, video or audio behavior.
+**Target:** Linux x86-64, original monochrome Game Boy (DMG).
 
-## Packages
+## Changes
 
-- **Source**: assembly sources and public C header, Makefile, test tools, data ledgers, mascot and documentation. The generated build directory and historical workstation materials are excluded.
-- **Linux x86-64**: rebuilt desktop player, CLI and core library with a quick-start README, player guide, release notes and mascot. Keep the shared library beside both executables.
+- Optimized the CPU clock path, one-dot PPU/APU execution and PPU fetch/FIFO operations without altering guest timing.
+- Expanded each display row only once per integer scale; X11 sends exact existing image requests directly from the framebuffer without an intermediate pixel copy.
+- Absolute-deadline frame pacing and actual guest-frame FPS reporting. Corrected the desktop controller-mask translation; the raw core ABI remains unchanged.
+- Live OSS sample-rate conversion, bounded queued output, explicit backpressure handling and validated device negotiation.
+- Removed the obsolete Tools menu and its input-recording implementation. Existing personal data files are not changed.
+- Both executables statically include the assembly core and require no linked runtime library or ELF interpreter. The optional developer library is available from source.
 
-## Packaging verification
+## Verification
 
-The source builds with GNU Make and Binutils. The generated 32 KiB test cartridge printed `OK`, produced a 160 × 144 framebuffer and emitted nonzero PCM over five frames. A short run through the terminal player produced a 640 × 480 composed screen. ELF dependency inspection found no NEEDED entry on the core; each frontend needs only `libmilogb.so`. This check used a generated test program, not a commercial game.
+The original and optimized cores were compared against the same authorized fixtures, with exact guest state, clock, pixel and raw PCM comparisons. See [Performance and regression qualification](PERFORMANCE.md) for the measured results, methodology and limitations. The historical diagnostic and startup ledgers remain intact. The source and Linux packages do not include cartridges, firmware or commercial assets.
 
-## Limits of this prerelease
+## Scope
 
-- DMG is the target; CGB-native and Super Game Boy enhancements are not supported by this release.
-- Known diagnostic failures include STAT/Mode 3 timing and OAM behavior. See [Hardware tests](ACCURACY.md) for the 11 named tests and three exclusions.
-- Game Boy Camera capture and two-cartridge pass-through are not implemented. The compatibility study is a startup study, not a full playthrough.
-- Real speakers, physical controllers, an interactive X11 desktop and full commercial gameplay were not tested for this packaging pass.
-- No repository-wide distribution license was present in the supplied project.
+DMG remains the target. Native CGB, Super Game Boy enhancements, camera capture and two-cartridge pass-through remain outside the supported feature set. These are measured host results rather than a guarantee for every machine; physical audio and controller hardware were not available in the qualification environment.
+
+No repository-wide license was supplied with the project.

@@ -4,7 +4,7 @@
 
 # ==============================================================================
 # MiloGB Desktop UI Chrome (Styled after MiloSMS / CipherSMS Desktop UI)
-# Menus: File | Config | Emulation | View | Tools | Help
+# Menus: File | Config | Emulation | View | Help
 # Cascading submenus: Save State Slot > (1..5), Speed > (100/50/25%)
 # 100% Pure x86-64 GAS Assembly, Zero External Dependencies.
 # ==============================================================================
@@ -47,8 +47,7 @@ str_m0: .asciz "File"
 str_m1: .asciz "Config"
 str_m2: .asciz "Emulation"
 str_m3: .asciz "View"
-str_m4: .asciz "Tools"
-str_m5: .asciz "Help"
+str_m4: .asciz "Help"
 
 # File menu (3 items: Open ROM, Reset, Quit)
 str_f_open:   .asciz "Open ROM...        F1"
@@ -87,9 +86,6 @@ str_v_win:    .asciz "Windowed"
 str_v_full:   .asciz "Fullscreen        ESC"
 str_v_shot:   .asciz "Screenshot         F9"
 
-# Tools menu (2 items)
-str_t_rec:    .asciz "TAS: Record / Stop"
-str_t_play:   .asciz "TAS: Replay movie"
 
 # Help menu (2 items)
 str_h_keys:   .asciz "Keyboard shortcuts"
@@ -110,8 +106,6 @@ str_fps_p:    .asciz "FPS:"
 str_run:      .asciz "RUN"
 str_paused:   .asciz "PAUSED"
 str_muted:    .asciz "MUTED"
-str_rec:      .asciz "REC"
-str_play:     .asciz "PLAY"
 str_ff:       .asciz "FF"
 str_pct:      .asciz "%"
 str_kbd:      .asciz "KBD"
@@ -140,35 +134,33 @@ str_modal_ok: .asciz "ESC OR CLICK TO CLOSE"
 
 # About modal
 str_ab_title: .asciz "ABOUT MILOGB"
-str_ab_1:     .asciz "MILOGB V0.1.0 - PURE X86-64 GAS"
+str_ab_1:     .asciz "MILOGB V0.1.1 - PURE X86-64 GAS"
 str_ab_2:     .asciz "NO LIBC OR TOOLKIT LINKAGE"
-str_ab_3:     .asciz "CORE: LIBMILOGB.SO (0 NEEDED ENTRIES)"
+str_ab_3:     .asciz "CORE: STATIC ASM (ZERO ELF DEPENDENCIES)"
 str_ab_4:     .asciz "UI:   MILOGB-UI (RAW X11 / ANSI TTY)"
 str_ab_5:     .asciz "STARTUP STUDY: 1,533 / 1,534 IMAGES"
 str_ab_6:     .asciz "DATA: ~/.LOCAL/SHARE/HODGKINSSTUDIOS/MILOGB"
 str_ab_7:     .asciz "UI STYLED AFTER MILOSMS DESKTOP UI"
 
 .align 8
-menu_x_tbl:   .long M0_X, M1_X, M2_X, M3_X, M4_X, M5_X
-menu_w_tbl:   .long M0_W, M1_W, M2_W, M3_W, M4_W, M5_W
-menu_cnt_tbl: .long 3, 1, 7, 6, 2, 2
-menu_lbl_tbl: .quad str_m0, str_m1, str_m2, str_m3, str_m4, str_m5
+menu_x_tbl:   .long M0_X, M1_X, M2_X, M3_X, M4_X
+menu_w_tbl:   .long M0_W, M1_W, M2_W, M3_W, M4_W
+menu_cnt_tbl: .long 3, 1, 7, 6, 2
+menu_lbl_tbl: .quad str_m0, str_m1, str_m2, str_m3, str_m4
 
 dd0_lbls: .quad str_f_open, str_f_reset, str_f_quit
 dd1_lbls: .quad str_c_input
 dd2_lbls: .quad str_e_mute, str_e_pause, str_e_reset, str_e_save, str_e_load, str_e_slot, str_e_spd
 dd3_lbls: .quad str_v_stat, str_v_dark, str_v_light, str_v_win, str_v_full, str_v_shot
-dd4_lbls: .quad str_t_rec, str_t_play
-dd5_lbls: .quad str_h_keys, str_h_about
-dd_lbl_tbl: .quad dd0_lbls, dd1_lbls, dd2_lbls, dd3_lbls, dd4_lbls, dd5_lbls
+dd4_lbls: .quad str_h_keys, str_h_about
+dd_lbl_tbl: .quad dd0_lbls, dd1_lbls, dd2_lbls, dd3_lbls, dd4_lbls
 
 dd0_cmds: .long CMD_OPEN_ROM, CMD_RESET, CMD_QUIT
 dd1_cmds: .long CMD_INPUT_CFG
 dd2_cmds: .long CMD_MUTE, CMD_PAUSE, CMD_RESET, CMD_SAVE_STATE, CMD_LOAD_STATE, CMD_SUB_SLOT, CMD_SUB_SPEED
 dd3_cmds: .long CMD_STATUS_BAR, CMD_THEME_DARK, CMD_THEME_LIGHT, CMD_WINDOWED, CMD_FULLSCREEN, CMD_SCREENSHOT
-dd4_cmds: .long CMD_TAS_REC, CMD_TAS_PLAY
-dd5_cmds: .long CMD_SHORTCUTS, CMD_ABOUT
-dd_cmd_tbl: .quad dd0_cmds, dd1_cmds, dd2_cmds, dd3_cmds, dd4_cmds, dd5_cmds
+dd4_cmds: .long CMD_SHORTCUTS, CMD_ABOUT
+dd_cmd_tbl: .quad dd0_cmds, dd1_cmds, dd2_cmds, dd3_cmds, dd4_cmds
 
 sub_slot_lbls: .quad str_s1, str_s2, str_s3, str_s4, str_s5
 sub_slot_cmds: .long CMD_SLOT1, CMD_SLOT2, CMD_SLOT3, CMD_SLOT4, CMD_SLOT5
@@ -435,53 +427,41 @@ ui_draw_gb_viewport:
     lea     r11, [rip + ui_palettes]
     add     r11, rax
 
+    # Expand each source row once, then copy identical vertical rows.
     mov     r14d, dword ptr [r12 + UI_WIN_W]
+    imul    r9d, r14d
+    add     r9d, r8d
     lea     rdi, [rip + ui_backbuf]
-    xor     ecx, ecx
+    lea     rdi, [rdi + r9*4]
+    shl     r14d, 2                  # destination pitch
+    mov     r9d, DMG_SCREEN_H
 .vp_y:
-    cmp     ecx, DMG_SCREEN_H
-    jge     .vp_done
-    xor     edx, edx
-.vp_dy:
-    cmp     edx, ebx
-    jge     .vp_next_y
-    mov     eax, ecx
-    imul    eax, ebx
-    add     eax, edx
-    add     eax, r9d
-    imul    eax, r14d
-    add     eax, r8d
-    lea     rsi, [rdi + rax*4]
-    push    rcx
-    push    rdx
-    xor     eax, eax
+    mov     r10, rdi                 # first expanded row
+    mov     r8d, DMG_SCREEN_W
 .vp_x:
-    cmp     eax, DMG_SCREEN_W
-    jge     .vp_x_done
-    mov     edx, ecx
-    imul    edx, DMG_SCREEN_W
-    add     edx, eax
-    movzx   edx, byte ptr [r13 + rdx]
-    and     edx, 3
-    mov     edx, dword ptr [r11 + rdx*4]
-    push    rcx
+    movzx   eax, byte ptr [r13]
+    inc     r13
+    and     eax, 3
+    mov     eax, dword ptr [r11 + rax*4]
     mov     ecx, ebx
-.vp_dx:
-    mov     dword ptr [rsi], edx
-    add     rsi, 4
-    dec     ecx
-    jnz     .vp_dx
-    pop     rcx
-    inc     eax
-    jmp     .vp_x
-.vp_x_done:
-    pop     rdx
-    pop     rcx
-    inc     edx
-    jmp     .vp_dy
+    rep     stosd
+    dec     r8d
+    jnz     .vp_x
+    lea     rdi, [r10 + r14]
+    mov     edx, ebx
+    dec     edx
+    jz      .vp_next_y
+.vp_repeat:
+    mov     r8, rdi
+    mov     rsi, r10
+    mov     ecx, r15d
+    rep     movsd
+    lea     rdi, [r8 + r14]
+    dec     edx
+    jnz     .vp_repeat
 .vp_next_y:
-    inc     ecx
-    jmp     .vp_y
+    dec     r9d
+    jnz     .vp_y
 .vp_done:
     pop     r15
     pop     r14
@@ -645,7 +625,7 @@ ui_draw_menu_bar:
 
     xor     ebx, ebx
 .mb_loop:
-    cmp     ebx, 6
+    cmp     ebx, 5
     jge     .mb_badges
     lea     rax, [rip + menu_x_tbl]
     mov     r14d, dword ptr [rax + rbx*4]
@@ -705,27 +685,7 @@ ui_draw_menu_bar:
     xor     r9d, r9d
     call    ui_draw_text
     sub     r14d, 36
-2:  cmp     dword ptr [r12 + UI_TAS_MODE], 1
-    jne     3f
-    mov     rdi, r12
-    mov     esi, r14d
-    mov     edx, 10
-    lea     rcx, [rip + str_rec]
-    mov     r8d, dword ptr [r13 + 44]
-    xor     r9d, r9d
-    call    ui_draw_text
-    sub     r14d, 40
-3:  cmp     dword ptr [r12 + UI_TAS_MODE], 2
-    jne     4f
-    mov     rdi, r12
-    mov     esi, r14d
-    mov     edx, 10
-    lea     rcx, [rip + str_play]
-    mov     r8d, dword ptr [r13 + 36]
-    xor     r9d, r9d
-    call    ui_draw_text
-    sub     r14d, 40
-4:  cmp     dword ptr [r12 + UI_MUTED], 0
+2:  cmp     dword ptr [r12 + UI_MUTED], 0
     je      5f
     mov     rdi, r12
     mov     esi, r14d
@@ -739,7 +699,7 @@ ui_draw_menu_bar:
     mov     ebx, dword ptr [r12 + UI_OPEN_MENU]
     cmp     ebx, 0
     jl      .mb_done
-    cmp     ebx, 5
+    cmp     ebx, 4
     jg      .mb_done
 
     lea     rax, [rip + menu_x_tbl]
@@ -1329,7 +1289,7 @@ ui_hit_menu_bar:
     lea     r8, [rip + menu_x_tbl]
     lea     r9, [rip + menu_w_tbl]
     xor     ecx, ecx
-1:  cmp     ecx, 6
+1:  cmp     ecx, 5
     jge     .hmb_no
     mov     eax, dword ptr [r8 + rcx*4]
     cmp     edi, eax
@@ -1351,7 +1311,7 @@ ui_hit_dropdown:
     mov     ecx, dword ptr [rdi + UI_OPEN_MENU]
     cmp     ecx, 0
     jl      .hdd_no
-    cmp     ecx, 5
+    cmp     ecx, 4
     jg      .hdd_no
     lea     r8, [rip + menu_x_tbl]
     mov     r9d, dword ptr [r8 + rcx*4]

@@ -13,7 +13,7 @@ The initial sweep recorded 1,058 title screens, 252 intros and 165 boot/legal sc
 - **PASS:** a positive follow-up startup observation; the recorded frame and note identify its evidence when available.
 - **PASSTHROUGH_HW:** the cartridge cannot be judged in a standalone configuration.
 
-The records cover the supplied set and observed intervals only. They do not establish complete playability, timing accuracy, peripheral fidelity or universal compatibility. No new commercial ROM sweep was conducted while preparing this release.
+The records cover the supplied set and observed intervals only. They do not establish complete playability, timing accuracy, peripheral fidelity or universal compatibility. Version 0.1.1 used six representative cartridges for fixed-length performance and equivalence comparisons, not a new commercial compatibility sweep.
 
 ## Relevant hardware changes in the tested source
 

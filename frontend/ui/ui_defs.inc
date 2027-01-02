@@ -75,7 +75,7 @@
 .equ UI_FB_MAX_H,          640
 .equ UI_FB_MAX_BYTES,      (UI_FB_MAX_W * UI_FB_MAX_H * 4)   # 1,638,400
 
-# Top Menu Bar Button Geometry (6 menus: File, Config, Emulation, View, Tools, Help)
+# Top Menu Bar Button Geometry (5 menus: File, Config, Emulation, View, Help)
 .equ M0_X,                 6
 .equ M0_W,                 40    # File
 .equ M1_X,                 48
@@ -85,9 +85,7 @@
 .equ M3_X,                 176
 .equ M3_W,                 42    # View
 .equ M4_X,                 220
-.equ M4_W,                 46    # Tools
-.equ M5_X,                 268
-.equ M5_W,                 42    # Help
+.equ M4_W,                 42    # Help
 .equ DD_ITEM_H,            22
 .equ DD_W,                 216
 .equ SUB_W,                140
@@ -98,13 +96,12 @@
 .equ WBTN_W,               164
 .equ WBTN_H,               36
 
-# ROM Browser / TAS limits
+# ROM Browser limits
 .equ UI_MAX_ROMS,          512
 .equ UI_ROM_NAME_LEN,      128
-.equ UI_TAS_MAX_FRAMES,    36000  # ~10 min @ 60 fps
 
 # ------------------------------------------------------------------------------
-# DMG Active-Low Joypad Bit Masks (passed to milogb_set_joypad)
+# UI active-low binding masks (rotate nibbles at the core API boundary)
 # ------------------------------------------------------------------------------
 .equ JOY_RIGHT,            0x01
 .equ JOY_LEFT,             0x02
@@ -169,9 +166,6 @@
 .equ CMD_WINDOWED,         33
 .equ CMD_FULLSCREEN,       34
 .equ CMD_SCREENSHOT,       35
-# Tools
-.equ CMD_TAS_REC,          60
-.equ CMD_TAS_PLAY,         61
 # Help
 .equ CMD_SHORTCUTS,        70
 .equ CMD_ABOUT,            71
@@ -224,7 +218,7 @@
 .equ UI_NO_AUDIO,          0x04C0  # uint8 1 if --no-audio
 .equ UI_HEADLESS_LIMIT,    0x04C4  # uint32 (0 = unlimited)
 .equ UI_DUMP_UI_PATH,      0x04C8  # 256 bytes optional PPM dump path
-.equ UI_TOTAL_FRAMES,      0x05C8  # uint32 total frames executed
+.equ UI_TOTAL_FRAMES,      0x05C8  # uint32 total presentations
 .equ UI_XAUTH_PATH,        0x05D0  # 256 bytes XAUTHORITY path
 .equ UI_HOME_ENV,          0x06D0  # 128 bytes HOME path
 
@@ -236,15 +230,12 @@
 .equ UI_SAVE_SLOT,         0x0754  # uint32 1..5
 .equ UI_SPEED,             0x0758  # uint32 25, 50, 100
 .equ UI_FF_HELD,           0x075C  # uint8 1 while T fast-forward held
-.equ UI_OPEN_MENU,         0x0760  # int32 -1=none, 0..5=open dropdown
-.equ UI_HOVER_MENU,        0x0764  # int32 -1=none, 0..5=hovered menu
+.equ UI_OPEN_MENU,         0x0760  # int32 -1=none, 0..4=open dropdown
+.equ UI_HOVER_MENU,        0x0764  # int32 -1=none, 0..4=hovered menu
 .equ UI_HOVER_ITEM,        0x0768  # int32 -1=none, 0..N=hovered dropdown item
 .equ UI_MOUSE_X,           0x076C  # int32
 .equ UI_MOUSE_Y,           0x0770  # int32
 .equ UI_MOUSE_CLICK,       0x0774  # uint8 1 on fresh click
-.equ UI_TAS_MODE,          0x0778  # uint32 0=off, 1=record, 2=play
-.equ UI_TAS_CURSOR,        0x077C  # uint32
-.equ UI_TAS_COUNT,         0x0780  # uint32
 .equ UI_SHOT_COUNTER,      0x0784  # uint32
 .equ UI_SPEED_ACC,         0x0788  # uint32 accumulator for 25/50% speed
 .equ UI_TOAST_FRAMES,      0x078C  # uint32 remaining frames to show toast

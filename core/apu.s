@@ -780,6 +780,129 @@ apu_mix_sample:
 .mix_done:
     ret
 
+# Single T-cycle fast path, called only by the CPU's exact T-cycle
+# scheduler. The original general apu_step remains the reference for
+# arbitrary positive cycle counts. Channel/FS/sample event order is unchanged.
+.global apu_step_one
+apu_step_one:
+    test    byte ptr [rdi + GB_IO + IO_NR52], 0x80
+    jnz     .one_ch1
+    movzx   eax, word ptr [rdi + GB_APU_FS_COUNTER]
+    inc     eax
+    and     eax, (DMG_APU_FS_PERIOD - 1)
+    mov     [rdi + GB_APU_FS_COUNTER], ax
+    ret
+.one_ch1:
+    cmp     byte ptr [rdi + GB_CH1_ENABLED], 0
+    je      .one_ch2
+    movzx   eax, byte ptr [rdi + GB_IO + IO_NR14]
+    and     eax, 7
+    shl     eax, 8
+    or      al, byte ptr [rdi + GB_IO + IO_NR13]
+    mov     ecx, 2048
+    sub     ecx, eax
+    shl     ecx, 2
+    movzx   eax, word ptr [rdi + GB_CH1_TIMER]
+    inc     eax
+    cmp     eax, ecx
+    jb      1f
+    sub     eax, ecx
+    movzx   edx, byte ptr [rdi + GB_CH1_DUTY_POS]
+    inc     edx
+    and     edx, 7
+    mov     [rdi + GB_CH1_DUTY_POS], dl
+1:  mov     [rdi + GB_CH1_TIMER], ax
+.one_ch2:
+    cmp     byte ptr [rdi + GB_CH2_ENABLED], 0
+    je      .one_ch3
+    movzx   eax, byte ptr [rdi + GB_IO + IO_NR24]
+    and     eax, 7
+    shl     eax, 8
+    or      al, byte ptr [rdi + GB_IO + IO_NR23]
+    mov     ecx, 2048
+    sub     ecx, eax
+    shl     ecx, 2
+    movzx   eax, word ptr [rdi + GB_CH2_TIMER]
+    inc     eax
+    cmp     eax, ecx
+    jb      1f
+    sub     eax, ecx
+    movzx   edx, byte ptr [rdi + GB_CH2_DUTY_POS]
+    inc     edx
+    and     edx, 7
+    mov     [rdi + GB_CH2_DUTY_POS], dl
+1:  mov     [rdi + GB_CH2_TIMER], ax
+.one_ch3:
+    cmp     byte ptr [rdi + GB_CH3_ENABLED], 0
+    je      .one_ch4
+    movzx   eax, byte ptr [rdi + GB_IO + IO_NR34]
+    and     eax, 7
+    shl     eax, 8
+    or      al, byte ptr [rdi + GB_IO + IO_NR33]
+    mov     ecx, 2048
+    sub     ecx, eax
+    shl     ecx, 1                 # minimum wave period = 2
+    cmp     byte ptr [rdi + GB_CH3_ACCESS], 0
+    je      1f
+    dec     byte ptr [rdi + GB_CH3_ACCESS]
+1:  movzx   eax, word ptr [rdi + GB_CH3_TIMER]
+    test    eax, eax
+    cmovz   eax, ecx
+    dec     eax
+    jnz     2f
+    mov     eax, ecx
+    movzx   edx, byte ptr [rdi + GB_CH3_POS]
+    inc     edx
+    and     edx, 31
+    mov     [rdi + GB_CH3_POS], dl
+    mov     byte ptr [rdi + GB_CH3_ACCESS], 2
+2:  mov     [rdi + GB_CH3_TIMER], ax
+.one_ch4:
+    cmp     byte ptr [rdi + GB_CH4_ENABLED], 0
+    je      .one_sample
+    movzx   eax, byte ptr [rdi + GB_IO + IO_NR43]
+    mov     edx, eax
+    and     edx, 7
+    lea     r9, [rip + noise_div_tbl]
+    movzx   r9d, word ptr [r9 + rdx*2]
+    shr     eax, 4
+    mov     ecx, eax
+    shl     r9d, cl
+    movzx   eax, word ptr [rdi + GB_CH4_TIMER]
+    inc     eax
+    cmp     eax, r9d
+    jb      1f
+    sub     eax, r9d
+    movzx   edx, word ptr [rdi + GB_CH4_LFSR]
+    mov     r8d, edx
+    shr     edx, 1
+    xor     r8d, edx
+    and     r8d, 1
+    mov     r9d, r8d
+    shl     r9d, 14
+    or      edx, r9d
+    test    byte ptr [rdi + GB_IO + IO_NR43], 8
+    jz      2f
+    and     edx, ~(1 << 6)
+    shl     r8d, 6
+    or      edx, r8d
+2:  mov     [rdi + GB_CH4_LFSR], dx
+1:  mov     [rdi + GB_CH4_TIMER], ax
+.one_sample:
+    movzx   eax, word ptr [rdi + GB_APU_SAMP_CNT]
+    inc     eax
+.one_sample_loop:
+    cmp     eax, DMG_SAMPLE_PERIOD
+    jb      .one_sample_store
+    sub     eax, DMG_SAMPLE_PERIOD
+    push    rax
+    call    apu_mix_sample
+    pop     rax
+    jmp     .one_sample_loop
+.one_sample_store:
+    mov     [rdi + GB_APU_SAMP_CNT], ax
+    ret
+
 apu_step:
     test    byte ptr [rdi + GB_IO + IO_NR52], 0x80
     jnz     .apu_is_on

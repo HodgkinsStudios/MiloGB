@@ -4,6 +4,7 @@
 .text
 .global ppu_reset
 .global ppu_step
+.global ppu_step_one
 .global ppu_mode3_end
 .global ppu_check_stat_irq
 .global ppu_oam_corrupt_write
@@ -58,12 +59,10 @@ ppu_render_bg_line:
     sub     rsp, 320
 
     # Initialize spr_min_x[0..159] = 0xFF (no sprite drawn yet)
-    xor     ecx, ecx
-.init_spr_x:
-    mov     byte ptr [rsp + 160 + rcx], 0xFF
-    inc     ecx
-    cmp     ecx, DMG_SCREEN_W
-    jb      .init_spr_x
+    pcmpeqd xmm0, xmm0
+    .irp off,160,176,192,208,224,240,256,272,288,304
+    movdqu  [rsp + \off], xmm0
+    .endr
 
     mov     r12d, esi
     imul    eax, r12d, DMG_SCREEN_W
@@ -72,12 +71,10 @@ ppu_render_bg_line:
 
     cmp     byte ptr [rdi + GB_LCD_BLANK_FRAME], 0
     je      .not_blank_frame
-    xor     ecx, ecx
-.blank_line:
-    mov     byte ptr [r13 + rcx], 0
-    inc     ecx
-    cmp     ecx, DMG_SCREEN_W
-    jb      .blank_line
+    pxor    xmm0, xmm0
+    .irp off,0,16,32,48,64,80,96,112,128,144
+    movdqu  [r13 + \off], xmm0
+    .endr
     jmp     .render_done
 .not_blank_frame:
 
@@ -87,13 +84,10 @@ ppu_render_bg_line:
     je      .fifo_no_win_inc
     inc     byte ptr [rdi + GB_WIN_LINE]
 .fifo_no_win_inc:
-    xor     ecx, ecx
-.fifo_copy_cid:
-    mov     al, [rdi + GB_BG_CID + rcx]
-    mov     [rsp + rcx], al
-    inc     ecx
-    cmp     ecx, DMG_SCREEN_W
-    jb      .fifo_copy_cid
+    .irp off,0,16,32,48,64,80,96,112,128,144
+    movdqu  xmm0, [rdi + GB_BG_CID + \off]
+    movdqu  [rsp + \off], xmm0
+    .endr
     jmp     .do_sprites
 .legacy_bg_line:
     test    r14d, 0x01
@@ -388,6 +382,7 @@ ppu_render_bg_line:
 ppu_step:
     test    byte ptr [rdi + GB_IO + IO_LCDC], 0x80
     jnz     .lcd_on
+.lcd_off:
     mov     byte ptr [rdi + GB_IO + IO_LY], 0
     mov     dword ptr [rdi + GB_PPU_DOTS], 0
     mov     byte ptr [rdi + GB_PPU_MODE], 0
@@ -409,13 +404,24 @@ ppu_step:
     ret
 
 .lcd_on:
+    test    esi, esi
+    jz      .ppu_done
     push    rbx
     mov     ebx, esi
 .dot_loop:
-    test    ebx, ebx
-    jz      .dot_done
+    call    .ppu_dot
     dec     ebx
+    jnz     .dot_loop
+    pop     rbx
+.ppu_done:
+    ret
 
+# The CPU T-cycle path always advances one dot. Keep the general
+# entry for arbitrary callers but avoid its loop bookkeeping here.
+ppu_step_one:
+    test    byte ptr [rdi + GB_IO + IO_LCDC], 0x80
+    jz      .lcd_off
+.ppu_dot:
     mov     eax, [rdi + GB_PPU_DOTS]
     inc     eax
 
@@ -518,8 +524,7 @@ ppu_step:
     push    rax
     push    rcx
     mov     edx, ecx
-    mov     esi, 1
-    call    ppu_m3_tick_dots
+    call    ppu_m3_tick_one
     pop     rcx
     pop     rax
 .vm_first_m0_mode:
@@ -534,8 +539,7 @@ ppu_step:
     push    rax
     push    rcx
     mov     edx, ecx
-    mov     esi, 1
-    call    ppu_m3_tick_dots
+    call    ppu_m3_tick_one
     pop     rcx
     pop     rax
     mov     dl, 3
@@ -577,8 +581,7 @@ ppu_step:
     movzx   edx, byte ptr [rdi + GB_PPU_LX]
     push    rdx
     mov     edx, ecx
-    mov     esi, 1
-    call    ppu_m3_tick_dots
+    call    ppu_m3_tick_one
     pop     rdx
     pop     rcx
     pop     rax
@@ -591,8 +594,7 @@ ppu_step:
     push    rax
     push    rcx
     mov     edx, ecx
-    mov     esi, 1
-    call    ppu_m3_tick_dots
+    call    ppu_m3_tick_one
     pop     rcx
     pop     rax
     mov     dl, 3
@@ -639,11 +641,15 @@ ppu_step:
     and     ecx, 0xFC
     or      cl, dl
     mov     [rdi + GB_IO + IO_STAT], cl
-    call    ppu_check_stat_irq
-    jmp     .dot_loop
-.dot_done:
-    pop     rbx
+    # When every STAT source is disabled, the combined line must be
+    # low. Keep its release even if a prior write left the line high.
+    # All enabled-source cases use the original combined edge detector.
+    test    cl, 0x78
+    jnz     .dot_stat_sources
+    mov     byte ptr [rdi + GB_STAT_LINE], 0
     ret
+.dot_stat_sources:
+    jmp     ppu_check_stat_irq
 
 # DMG combined STAT IRQ line rising-edge detector (stat_irq_blocking accuracy)
 # Clobbers: eax, ecx, edx
@@ -977,16 +983,14 @@ ppu_oam_corrupt_read_incdec:
     ret
 
 # ------------------------------------------------------------------------------
-# void ppu_m3_tick_dots(MiloGB *gb [rdi], uint32_t dots [esi], uint32_t ly [edx])
+# void ppu_m3_tick_one(MiloGB *gb [rdi], uint32_t ly [edx])
 # 1-T-cycle dot-level DMG Mode 3 BG/Window Pixel FIFO (live BGP, LCDC, SCX, WY/WX)
 # Clobbers: eax, ecx, edx, r8d, r9d, r10d, r11d (preserves rdi, rbx, r12..r15)
 # ------------------------------------------------------------------------------
-ppu_m3_tick_dots:
+ppu_m3_tick_one:
     push    rbx
-    push    r12
     push    r13
     push    r14
-    mov     r12d, esi              # remaining dots
     mov     r13d, edx              # ly
 
     cmp     byte ptr [rdi + GB_PPU_M3_INIT], 0
@@ -1044,10 +1048,6 @@ ppu_m3_tick_dots:
     mov     [rdi + GB_PPU_SPR_LIST_N], r9b
 
 .fifo_loop:
-    test    r12d, r12d
-    jz      .fifo_done
-    dec     r12d
-
     movzx   r14d, byte ptr [rdi + GB_IO + IO_LCDC]
     movzx   ebx, byte ptr [rdi + GB_PPU_LX]
     cmp     ebx, DMG_SCREEN_W
@@ -1057,14 +1057,14 @@ ppu_m3_tick_dots:
     cmp     byte ptr [rdi + GB_PPU_SPR_STALL], 0
     je      .chk_win_stall
     dec     byte ptr [rdi + GB_PPU_SPR_STALL]
-    jmp     .fifo_loop
+    jmp     .fifo_done
 
 .chk_win_stall:
     # Active window reset stall?
     cmp     byte ptr [rdi + GB_PPU_WIN_STALL], 0
     je      .chk_spr_trig
     dec     byte ptr [rdi + GB_PPU_WIN_STALL]
-    jmp     .fifo_loop
+    jmp     .fifo_done
 
 .chk_spr_trig:
     # Trigger dot-level sprite fetch stall when OAM X <= LX + 8
@@ -1113,7 +1113,7 @@ ppu_m3_tick_dots:
 .spr_stall_set:
     dec     eax                    # current dot counts as stall dot 1
     mov     [rdi + GB_PPU_SPR_STALL], al
-    jmp     .fifo_loop
+    jmp     .fifo_done
 .spr_trig_next:
     inc     ecx
     jmp     .spr_trig_loop
@@ -1167,18 +1167,11 @@ ppu_m3_tick_dots:
     cmp     byte ptr [rdi + GB_PPU_FIFO_CNT], 0
     je      .fifo_fetch
     dec     byte ptr [rdi + GB_PPU_FIFO_CNT]
-    movzx   eax, byte ptr [rdi + GB_PPU_FIFO_LO]
-    movzx   ecx, byte ptr [rdi + GB_PPU_FIFO_HI]
-    mov     r8d, eax
-    shr     r8d, 7
-    mov     r9d, ecx
-    shr     r9d, 7
-    shl     r9d, 1
-    or      r8d, r9d               # raw color_id 0..3
-    shl     eax, 1
-    shl     ecx, 1
-    mov     [rdi + GB_PPU_FIFO_LO], al
-    mov     [rdi + GB_PPU_FIFO_HI], cl
+    xor     r8d, r8d
+    shl     byte ptr [rdi + GB_PPU_FIFO_HI], 1
+    adc     r8d, r8d
+    shl     byte ptr [rdi + GB_PPU_FIFO_LO], 1
+    adc     r8d, r8d               # exact raw color_id = 2*HI + LO
 
     cmp     byte ptr [rdi + GB_PPU_SCX_DROP], 0
     je      .fifo_emit
@@ -1217,7 +1210,7 @@ ppu_m3_tick_dots:
     jae     .ff_push
     inc     eax
     mov     [rdi + GB_PPU_FETCH_ST], al
-    jmp     .fifo_loop
+    jmp     .fifo_done
 
 .ff_tile:
     cmp     byte ptr [rdi + GB_PPU_WIN_ACTIVE], 0
@@ -1244,7 +1237,7 @@ ppu_m3_tick_dots:
     movzx   eax, byte ptr [rdi + GB_VRAM + r8]
     mov     [rdi + GB_PPU_TILE_ID], al
     mov     byte ptr [rdi + GB_PPU_FETCH_ST], 1
-    jmp     .fifo_loop
+    jmp     .fifo_done
 .fft_win:
     mov     r8d, 0x1800
     test    r14d, 0x40
@@ -1260,43 +1253,43 @@ ppu_m3_tick_dots:
     movzx   eax, byte ptr [rdi + GB_VRAM + r8]
     mov     [rdi + GB_PPU_TILE_ID], al
     mov     byte ptr [rdi + GB_PPU_FETCH_ST], 1
-    jmp     .fifo_loop
+    jmp     .fifo_done
 
 .ff_lo:
     call    .ff_calc_addr
     movzx   eax, byte ptr [rdi + GB_VRAM + r11]
     mov     [rdi + GB_PPU_TILE_LO], al
     mov     byte ptr [rdi + GB_PPU_FETCH_ST], 3
-    jmp     .fifo_loop
+    jmp     .fifo_done
 
 .ff_hi_or_first:
     cmp     byte ptr [rdi + GB_PPU_FIRST_FETCH], 0
     je      .ff_hi
     mov     byte ptr [rdi + GB_PPU_FIRST_FETCH], 0
     mov     byte ptr [rdi + GB_PPU_FETCH_ST], 0
-    jmp     .fifo_loop
+    jmp     .fifo_done
 
 .ff_hi:
     call    .ff_calc_addr
     movzx   eax, byte ptr [rdi + GB_VRAM + r11 + 1]
     mov     [rdi + GB_PPU_TILE_HI], al
     mov     byte ptr [rdi + GB_PPU_FETCH_ST], 5
-    jmp     .fifo_loop
+    jmp     .fifo_done
 
 .ff_push:
     cmp     byte ptr [rdi + GB_PPU_FIFO_CNT], 0
-    jne     .fifo_loop
+    jne     .fifo_done
     cmp     byte ptr [rdi + GB_PPU_FIRST_FETCH], 0
     je      .ff_do_push
     cmp     eax, 6
     jae     .ff_first_done
     inc     eax
     mov     [rdi + GB_PPU_FETCH_ST], al
-    jmp     .fifo_loop
+    jmp     .fifo_done
 .ff_first_done:
     mov     byte ptr [rdi + GB_PPU_FIRST_FETCH], 0
     mov     byte ptr [rdi + GB_PPU_FETCH_ST], 0
-    jmp     .fifo_loop
+    jmp     .fifo_done
 .ff_do_push:
     mov     al, [rdi + GB_PPU_TILE_LO]
     mov     cl, [rdi + GB_PPU_TILE_HI]
@@ -1305,7 +1298,7 @@ ppu_m3_tick_dots:
     mov     byte ptr [rdi + GB_PPU_FIFO_CNT], 8
     inc     byte ptr [rdi + GB_PPU_FETCH_X]
     mov     byte ptr [rdi + GB_PPU_FETCH_ST], 0
-    jmp     .fifo_loop
+    jmp     .fifo_done
 
 .ff_calc_addr:
     movzx   r11d, byte ptr [rdi + GB_PPU_TILE_ID]
@@ -1333,6 +1326,5 @@ ppu_m3_tick_dots:
 .fifo_done:
     pop     r14
     pop     r13
-    pop     r12
     pop     rbx
     ret

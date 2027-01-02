@@ -99,6 +99,8 @@ x11_write_all:
     mov     rsi, r12
     mov     rdx, r13
     syscall
+    cmp     rax, -4
+    je      .wa_loop
     cmp     rax, EAGAIN
     je      .wa_wait
     test    rax, rax
@@ -129,6 +131,65 @@ x11_write_all:
     pop     r13
     pop     r12
     pop     rbx
+    ret
+
+# Write both image vectors, remaining in the exact wire sequence across
+# partial writes and interrupted syscalls. A timeout terminates the UI rather
+# than emitting a subsequent request into an incomplete X11 packet.
+x11_write_image:
+    push rbx
+    push r12
+    push r13
+    mov ebx, edi
+    mov r12, rsi
+    mov r13d, 2
+.vi_loop:
+    mov eax, 20                    # writev
+    mov edi, ebx
+    mov rsi, r12
+    mov edx, r13d
+    syscall
+    cmp rax, -4
+    je .vi_loop
+    cmp rax, EAGAIN
+    je .vi_wait
+    test rax, rax
+    jle .vi_fail
+.vi_advance:
+    cmp rax, [r12+8]
+    jb .vi_partial
+    sub rax, [r12+8]
+    add r12, 16
+    dec r13d
+    jz .vi_ok
+    test rax, rax
+    jnz .vi_advance
+    jmp .vi_loop
+.vi_partial:
+    add [r12], rax
+    sub [r12+8], rax
+    jmp .vi_loop
+.vi_wait:
+    lea rdi, [rip + x11_pollfd]
+    mov dword ptr [rdi], ebx
+    mov dword ptr [rdi+4], POLLOUT
+    mov eax, SYS_POLL
+    mov esi, 1
+    mov edx, 1000
+    syscall
+    cmp eax, -4
+    je .vi_wait
+    test eax, eax
+    jg .vi_loop
+.vi_fail:
+    mov eax, -1
+    jmp .vi_ret
+.vi_ok:
+    xor eax, eax
+.vi_ret:
+    pop r13
+    pop r12
+    pop rbx
     ret
 
 # Read exact [rdx] bytes into [rsi] from fd [edi]. Returns 0 on ok, -1 on err.
@@ -963,28 +1024,32 @@ ui_x11_present:
     mov     byte ptr [rdi + 21], al
     mov     word ptr [rdi + 22], 0
 
+    # Send header and framebuffer rows directly (two iovecs). The
+    # synchronous write completes before the caller can reuse the pixels.
     push    r8
     push    r9
-    push    r11
+    sub     rsp, 32
+    lea     rax, [rip + x11_buf]
+    mov     [rsp], rax
+    mov     qword ptr [rsp+8], 24
     mov     eax, r8d
     imul    eax, r13d
-    shl     eax, 2
     lea     rsi, [rip + ui_backbuf]
-    add     rsi, rax
-    lea     rdi, [rip + x11_buf + 24]
-    mov     ecx, r10d
-    shr     ecx, 2
-    rep     movsd
-
+    lea     rsi, [rsi + rax*4]
+    mov     [rsp+16], rsi
+    mov     [rsp+24], r10
+    mov     rsi, rsp
     mov     edi, ebx
-    lea     rsi, [rip + x11_buf]
-    pop     rdx
-    call    x11_write_all
+    call    x11_write_image
+    add     rsp, 32
     pop     r9
     pop     r8
     test    eax, eax
-    jnz     .pr_done
-
+    jz      .pr_advance
+    # An incomplete protocol request cannot safely be followed by another.
+    mov     dword ptr [r12 + UI_RUNNING], 0
+    jmp     .pr_done
+.pr_advance:
     add     r8d, r9d
     jmp     .pr_loop
 

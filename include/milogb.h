@@ -48,6 +48,7 @@ uint32_t       milogb_step(MiloGB *gb);
 uint32_t       milogb_run_frame(MiloGB *gb);
 const uint8_t *milogb_get_framebuffer(MiloGB *gb);
 uint32_t       milogb_get_audio_samples(MiloGB *gb, int16_t *out, uint32_t max_samples);
+/* Raw active-low bits 0..7: A, B, Select, Start, Right, Left, Up, Down. */
 void           milogb_set_joypad(MiloGB *gb, uint8_t active_low_mask);
 void           milogb_get_cpu_state(MiloGB *gb, MiloGBCpuState *out);
 uint8_t        milogb_get_memory_byte(MiloGB *gb, uint16_t addr);

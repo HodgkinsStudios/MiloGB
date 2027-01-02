@@ -5,7 +5,7 @@
 # ==============================================================================
 # MiloGB Interactive Desktop UI Frontend (Styled after MiloSMS / CipherSMS)
 # 100% Pure x86-64 GAS Assembly, Zero External Dependencies.
-# Links ONLY against libmilogb.so via the public milogb_* C ABI.
+# Statically linked core via the public milogb_* C ABI.
 # ==============================================================================
 
 .section .rodata
@@ -23,7 +23,7 @@ msg_help:
     .ascii "  --browser              Start in ROM browser modal\n"
     .ascii "  --input-cfg            Open input configuration screen\n"
     .ascii "  --start-pause          Open paused state\n"
-    .ascii "  --open-menu <0..5>     Open top dropdown menu on startup\n"
+    .ascii "  --open-menu <0..4>     Open top dropdown menu on startup\n"
     .ascii "  --open-sub <100|101>   Open Emulation submenu (100=Slot, 101=Speed)\n"
     .ascii "  --shortcuts            Show keyboard shortcuts modal\n"
     .ascii "  --about                Show about modal\n"
@@ -58,6 +58,7 @@ env_xauth:     .asciz "XAUTHORITY="
 env_home:      .asciz "HOME="
 default_dir:   .asciz "."
 
+str_audio_pause: .asciz "Audio output stalled; paused (mute or resume)"
 str_toast_win: .asciz "Mode: Windowed"
 str_toast_fs:  .asciz "Mode: Fullscreen"
 
@@ -256,6 +257,8 @@ exec_cmd:
 3:  cmp     ebx, CMD_MUTE
     jne     4f
     xor     dword ptr [r12 + UI_MUTED], 1
+    mov     rdi, r12
+    call    ui_audio_reset
     jmp     .ec_done
 4:  cmp     ebx, CMD_PAUSE
     jne     5f
@@ -273,6 +276,8 @@ exec_cmd:
     je      .ec_done
     mov     rdi, qword ptr [r12 + UI_GB]
     call    milogb_reset
+    mov     rdi, r12
+    call    ui_audio_reset
     mov     dword ptr [r12 + UI_MODE], UI_MODE_PLAYING
     jmp     .ec_done
 6:  cmp     ebx, CMD_SAVE_STATE
@@ -284,6 +289,8 @@ exec_cmd:
     jne     8f
     mov     rdi, r12
     call    ui_load_state
+    mov     rdi, r12
+    call    ui_audio_reset
     jmp     .ec_done
 8:  cmp     ebx, CMD_SLOT1
     jb      9f
@@ -349,17 +356,7 @@ exec_cmd:
     mov     rdi, r12
     call    ui_take_screenshot
     jmp     .ec_done
-18: cmp     ebx, CMD_TAS_REC
-    jne     19f
-    mov     rdi, r12
-    call    ui_tas_toggle_rec
-    jmp     .ec_done
-19: cmp     ebx, CMD_TAS_PLAY
-    jne     20f
-    mov     rdi, r12
-    call    ui_tas_start_play
-    jmp     .ec_done
-20: cmp     ebx, CMD_SHORTCUTS
+18: cmp     ebx, CMD_SHORTCUTS
     jne     21f
     mov     eax, dword ptr [r12 + UI_MODE]
     mov     dword ptr [r12 + UI_PREV_MODE], eax
@@ -595,6 +592,8 @@ _start:
     mov     rdi, qword ptr [r14 + rbx*8]
     inc     ebx
     call    parse_u32
+    cmp     eax, 4
+    ja      .arg_loop
     mov     dword ptr [r12 + UI_OPEN_MENU], eax
     jmp     .arg_loop
 13: lea     rsi, [rip + opt_open_sub]
@@ -765,6 +764,8 @@ _start:
 # Main Loop
 # ------------------------------------------------------------------------------
 .main_loop:
+    mov     rdi, r12
+    call    ui_audio_flush
     cmp     dword ptr [r12 + UI_RUNNING], 0
     je      .cleanup
 
@@ -849,6 +850,8 @@ _start:
 7:  test    r13d, UI_ACT_MUTE
     jz      8f
     xor     dword ptr [r12 + UI_MUTED], 1
+    mov     rdi, r12
+    call    ui_audio_reset
 8:  test    r13d, UI_ACT_RESET
     jz      9f
     mov     eax, CMD_RESET
@@ -1108,16 +1111,28 @@ _start:
     test    r14d, r14d
     jz      .draw_play_vp
     mov     rdi, r12
-    call    ui_tas_step_frame
+    call    ui_audio_prepare
+    test    eax, eax
+    js      .audio_pause
     mov     rdi, qword ptr [r12 + UI_GB]
     movzx   esi, byte ptr [r12 + UI_JOYPAD]
+    rol     sil, 4              # UI mapping order -> raw core button/direction order
     call    milogb_set_joypad
     mov     rdi, qword ptr [r12 + UI_GB]
     call    milogb_run_frame
+    inc     dword ptr [r12 + UI_FRAME_CNT]
     mov     rdi, r12
     call    ui_audio_push
+    test    eax, eax
+    js      .audio_pause
     dec     r14d
     jnz     .run_frames
+    jmp     .draw_play_vp
+.audio_pause:
+    mov     dword ptr [r12 + UI_MODE], UI_MODE_PAUSE
+    mov     rdi, r12
+    lea     rsi, [rip + str_audio_pause]
+    call    ui_toast
 
 .draw_play_vp:
     mov     rdi, qword ptr [r12 + UI_GB]
@@ -1167,7 +1182,6 @@ _start:
     je      3f
     dec     dword ptr [r12 + UI_TOAST_FRAMES]
 3:  inc     dword ptr [r12 + UI_TOTAL_FRAMES]
-    inc     dword ptr [r12 + UI_FRAME_CNT]
 
     mov     eax, dword ptr [r12 + UI_HEADLESS_LIMIT]
     test    eax, eax
@@ -1188,8 +1202,13 @@ _start:
     sub     rcx, qword ptr [r12 + UI_FPS_START_NS]
     cmp     rcx, 1000000000
     jb      .do_sleep
-    mov     edx, dword ptr [r12 + UI_FRAME_CNT]
-    mov     dword ptr [r12 + UI_FPS], edx
+    push    rax
+    mov     eax, dword ptr [r12 + UI_FRAME_CNT]
+    imul    rax, 1000000000
+    xor     edx, edx
+    div     rcx
+    mov     dword ptr [r12 + UI_FPS], eax
+    pop     rax
     mov     dword ptr [r12 + UI_FRAME_CNT], 0
     mov     qword ptr [r12 + UI_FPS_START_NS], rax
 
@@ -1201,12 +1220,27 @@ _start:
     sub     rax, 1000000000
     inc     qword ptr [r12 + UI_NEXT_FRAME_SEC]
 1:  mov     qword ptr [r12 + UI_NEXT_FRAME_NSEC], rax
+    # Rebase only after a substantial host stall; never skip a guest frame.
+    mov     rcx, qword ptr [rip + ts_now]
+    sub     rcx, qword ptr [r12 + UI_NEXT_FRAME_SEC]
+    imul    rcx, 1000000000
+    add     rcx, qword ptr [rip + ts_now + 8]
+    sub     rcx, rax
+    cmp     rcx, 250000000
+    jle     .sleep_retry
+    mov     rax, qword ptr [rip + ts_now]
+    mov     qword ptr [r12 + UI_NEXT_FRAME_SEC], rax
+    mov     rax, qword ptr [rip + ts_now + 8]
+    mov     qword ptr [r12 + UI_NEXT_FRAME_NSEC], rax
+.sleep_retry:
     mov     eax, SYS_CLOCK_NANOSLEEP
     mov     edi, CLOCK_MONOTONIC
     mov     esi, TIMER_ABSTIME
     lea     rdx, [r12 + UI_NEXT_FRAME_SEC]
     xor     r10d, r10d
     syscall
+    cmp     eax, -4
+    je      .sleep_retry
     jmp     .main_loop
 
 .cleanup:

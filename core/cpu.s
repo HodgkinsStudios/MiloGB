@@ -107,15 +107,12 @@ tick_n:
     add     r14d, esi
     push    rbx
     mov     ebx, esi
-.tn_loop:
     test    ebx, ebx
     jz      .tn_done
-    dec     ebx
+.tn_loop:
     add     qword ptr [rdi + GB_TOTAL_CYCLES], 1
-    mov     esi, 1
-    call    ppu_step
-    mov     esi, 1
-    call    apu_step
+    call    ppu_step_one
+    call    apu_step_one
     movzx   eax, byte ptr [rdi + GB_CPU_DOT]
     inc     eax
     cmp     eax, 4
@@ -126,10 +123,12 @@ tick_n:
     call    timer_step
     mov     esi, 4
     call    dma_step
-    jmp     .tn_loop
+    jmp     .tn_next
 .tn_store_dot:
     mov     [rdi + GB_CPU_DOT], al
-    jmp     .tn_loop
+.tn_next:
+    dec     ebx
+    jnz     .tn_loop
 .tn_done:
     pop     rbx
     ret
