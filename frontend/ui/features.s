@@ -47,7 +47,7 @@ shot_sfx:            .asciz ".ppm"
 
 .bss
 .align 8
-ss_buf:              .space 0x14000     # 80 KB (matches GB_STATE_SIZE)
+ss_buf:              .space 0x14001     # 80 KB plus trailing-byte check (matches GB_STATE_SIZE)
 feat_path:           .space 320
 
 .text
@@ -113,27 +113,12 @@ ui_save_state:
     jnz     .ss_fail
 
     call    build_ss_path
-    mov     eax, SYS_OPEN
-    lea     rdi, [rip + feat_path]
-    mov     esi, (O_WRONLY | O_CREAT | O_TRUNC)
-    mov     edx, FILE_MODE_644
-    syscall
-    test    rax, rax
-    js      .ss_fail
-    mov     ebx, eax
-
-    mov     eax, SYS_WRITE
-    mov     edi, ebx
-    lea     rsi, [rip + ss_buf]
-    mov     edx, 0x14000
-    syscall
-    push    rax
-    mov     eax, SYS_CLOSE
-    mov     edi, ebx
-    syscall
-    pop     rax
-    cmp     rax, 0x14000
-    jne     .ss_fail
+    lea     rdi,[rip+feat_path]
+    lea     rsi,[rip+ss_buf]
+    mov     edx,GB_STATE_SIZE
+    call    ui_write_atomic
+    test    eax,eax
+    jnz     .ss_fail
 
     mov     rdi, r12
     lea     rsi, [rip + str_toast_ss_ok]
@@ -162,31 +147,35 @@ ui_load_state:
     jz      .ls_fail
 
     call    build_ss_path
-    mov     eax, SYS_OPEN
-    lea     rdi, [rip + feat_path]
-    mov     esi, O_RDONLY
-    xor     edx, edx
-    syscall
-    test    rax, rax
-    js      .ls_fail
-    mov     ebx, eax
-
-    mov     eax, SYS_READ
-    mov     edi, ebx
-    lea     rsi, [rip + ss_buf]
-    mov     edx, 0x14000
-    syscall
-    push    rax
-    mov     eax, SYS_CLOSE
-    mov     edi, ebx
-    syscall
-    pop     rax
-    cmp     rax, 0x14000
+    lea     rdi,[rip+feat_path]
+    lea     rsi,[rip+ss_buf]
+    mov     edx,GB_STATE_SIZE+1
+    call    ui_read_bounded
+    cmp     eax,GB_STATE_SIZE
     jne     .ls_fail
-
-    mov     rdi, qword ptr [r12 + UI_GB]
-    lea     rsi, [rip + ss_buf]
-    mov     edx, 0x14000
+    mov     rdi,qword ptr [r12+UI_GB]
+    lea     rsi,[rip+ss_buf]
+    # Old slots have no ROM hash, so enforce documented same-cartridge use
+    # and reject incompatible ROM size/mapper metadata and oversized PCM.
+    mov     rax,qword ptr [rdi+GB_ROM_SIZE]
+    cmp     rax,qword ptr [rsi+GB_ROM_SIZE]
+    jne     .ls_fail
+    mov     al,byte ptr [rdi+GB_MBC_TYPE]
+    cmp     al,byte ptr [rsi+GB_MBC_TYPE]
+    jne     .ls_fail
+    mov al,byte ptr [rdi+GB_RAM_SIZE_CODE]
+    cmp al,byte ptr [rsi+GB_RAM_SIZE_CODE]
+    jne .ls_fail
+    mov al,byte ptr [rdi+GB_IS_MBC1M]
+    cmp al,byte ptr [rsi+GB_IS_MBC1M]
+    jne .ls_fail
+    cmp byte ptr [rsi+GB_PPU_MODE],3
+    ja .ls_fail
+    cmp byte ptr [rsi+GB_APU_FS_STEP],7
+    ja .ls_fail
+    cmp     word ptr [rsi+GB_APU_BUF_COUNT],DMG_AUDIO_MAX_SAMPLES
+    ja      .ls_fail
+    mov     edx,GB_STATE_SIZE
     call    milogb_load_state
     test    eax, eax
     jnz     .ls_fail

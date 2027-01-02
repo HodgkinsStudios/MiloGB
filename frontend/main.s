@@ -3,9 +3,9 @@
 
 .section .rodata
 usage_msg:
-    .ascii "MiloGB CLI v0.1.1\n"
+    .ascii "MiloGB CLI v0.1.2\n"
     .ascii "Usage:\n"
-    .ascii "  milogb [options] <rom.gb>\n"
+    .ascii "  milogb --cli [options] <rom.gb>\n"
     .ascii "Options:\n"
     .ascii "  -h, --help             Show this help message\n"
     .ascii "  -v, --version          Show MiloGB core version\n"
@@ -93,7 +93,7 @@ wav_total_bytes: .space 8
 joypad_mask:    .space 1
 
 .text
-.global _start
+.global cli_entry
 
 .extern milogb_get_version
 .extern milogb_create
@@ -305,7 +305,7 @@ write_wav_header:
     call    write_all
     ret
 
-_start:
+cli_entry:
     mov     r12, [rsp]
     lea     r13, [rsp + 8]
     and     rsp, -16

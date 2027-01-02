@@ -20,7 +20,8 @@ sub_savestate:  .asciz "/SaveState"
 sub_shots:      .asciz "/Screenshots"
 sub_config:     .asciz "/config"
 cfg_rel_path:   .asciz "/config/input.cfg"
-cfg_magic:      .ascii "MGBCFG1\0"
+cfg_magic_old:  .ascii "MGBCFG1\0"
+cfg_magic:      .ascii "MGBCFG2\0"
 
 js_dev0:        .asciz "/dev/input/js0"
 js_dev1:        .asciz "/dev/input/js1"
@@ -32,11 +33,11 @@ js_devs:        .quad js_dev0, js_dev1, js_dev2, js_dev3
 # Default DMG keybinds (Linux X11 evdev keycodes)
 # Order: 0=RIGHT, 1=LEFT, 2=UP, 3=DOWN, 4=A, 5=B, 6=SELECT, 7=START
 def_kbd_map:
-    .long 114, 113, 111, 116, 52, 53, 22, 36
+    .long 114, 113, 111, 116, 52, 53, 22, 36, 56, 28, 72, 74
 # Default gamepad buttons (0..7). D-pad also reads axes 0/1 & hat axes 6/7.
 # 0xFF = axis-handled fallback, button numbers 0..15 for A/B/Select/Start.
 def_pad_map:
-    .long 14, 13, 11, 12, 0, 1, 6, 7
+    .long 14, 13, 11, 12, 0, 1, 6, 7, -1, -1, -1, -1
 
 str_ic_title:   .asciz "INPUT CONFIGURATION"
 str_ic_tab_k:   .asciz "KEYBOARD"
@@ -59,13 +60,20 @@ str_btn_4:      .asciz "BUTTON A"
 str_btn_5:      .asciz "BUTTON B"
 str_btn_6:      .asciz "SELECT"
 str_btn_7:      .asciz "START"
+str_btn_8:      .asciz "REWIND (HOLD)"
+str_btn_9:      .asciz "FAST FORWARD (HOLD)"
+str_btn_10:     .asciz "SAVE STATE"
+str_btn_11:     .asciz "LOAD STATE"
 .align 8
 btn_names:
     .quad str_btn_0, str_btn_1, str_btn_2, str_btn_3
     .quad str_btn_4, str_btn_5, str_btn_6, str_btn_7
+    .quad str_btn_8, str_btn_9, str_btn_10, str_btn_11
 
 str_toast_cfg_s: .asciz "Input config saved!"
 str_toast_cfg_r: .asciz "Input reset to default"
+str_toast_cfg_fail: .asciz "Binding save failed"
+str_toast_conflict: .asciz "Binding in use or reserved"
 str_toast_cfg_u: .asciz "Binding cleared"
 str_toast_pad_c: .asciz "Gamepad connected!"
 
@@ -84,6 +92,10 @@ str_k_w:     .asciz "W"
 str_k_a:     .asciz "A"
 str_k_s:     .asciz "S"
 str_k_d:     .asciz "D"
+str_k_b:     .asciz "B"
+str_k_t:     .asciz "T"
+str_k_f6:    .asciz "F6"
+str_k_f8:    .asciz "F8"
 str_k_code:  .asciz "KEY "
 str_p_btn:   .asciz "BTN "
 
@@ -91,9 +103,9 @@ str_p_btn:   .asciz "BTN "
 .align 8
 .global ui_kbd_map
 .global ui_pad_map
-ui_kbd_map:     .space 32       # 8 x uint32 evdev keycodes
-ui_pad_map:     .space 32       # 8 x uint32 joystick button indices
-cfg_file_buf:   .space 80       # 8 magic + 32 kbd + 32 pad
+ui_kbd_map:     .space INPUT_BIND_COUNT*4       # 8 x uint32 evdev keycodes
+ui_pad_map:     .space INPUT_BIND_COUNT*4       # 8 x uint32 joystick button indices
+cfg_file_buf:   .space 105       # 8 magic + 32 kbd + 32 pad
 js_ev_buf:      .space 16
 ic_tmp_path:    .space 320
 ic_num_buf:     .space 16
@@ -237,7 +249,7 @@ ui_build_data_path:
 ui_input_reset_defaults:
     lea     rsi, [rip + def_kbd_map]
     lea     rdx, [rip + ui_kbd_map]
-    mov     ecx, 8
+    mov     ecx, INPUT_BIND_COUNT
 1:  mov     eax, dword ptr [rsi]
     mov     dword ptr [rdx], eax
     add     rsi, 4
@@ -246,7 +258,7 @@ ui_input_reset_defaults:
     jnz     1b
     lea     rsi, [rip + def_pad_map]
     lea     rdx, [rip + ui_pad_map]
-    mov     ecx, 8
+    mov     ecx, INPUT_BIND_COUNT
 2:  mov     eax, dword ptr [rsi]
     mov     dword ptr [rdx], eax
     add     rsi, 4
@@ -276,42 +288,75 @@ ui_input_init:
     lea     rdx, [rip + cfg_rel_path]
     call    ui_build_data_path
 
-    mov     eax, SYS_OPEN
-    lea     rdi, [rip + ic_tmp_path]
-    mov     esi, O_RDONLY
-    xor     edx, edx
-    syscall
-    test    rax, rax
-    js      .ii_done
-    mov     ebx, eax
-
-    mov     eax, SYS_READ
-    mov     edi, ebx
-    lea     rsi, [rip + cfg_file_buf]
-    mov     edx, 72
-    syscall
-    push    rax
-    mov     eax, SYS_CLOSE
-    mov     edi, ebx
-    syscall
-    pop     rax
-    cmp     rax, 72
+    lea     rdi,[rip+ic_tmp_path]
+    lea     rsi,[rip+cfg_file_buf]
+    mov     edx,105
+    call    ui_read_bounded
+    cmp     eax,72
+    je      .legacy_cfg
+    cmp     eax,104
     jne     .ii_done
-
-    # Verify magic "MGBCFG1\0"
-    lea     rdi, [rip + cfg_file_buf]
-    lea     rsi, [rip + cfg_magic]
-    mov     ecx, 8
-    repe    cmpsb
-    jne     .ii_done
-
-    lea     rsi, [rip + cfg_file_buf + 8]
-    lea     rdi, [rip + ui_kbd_map]
-    mov     ecx, 8
-    rep     movsd
-    lea     rdi, [rip + ui_pad_map]
-    mov     ecx, 8
-    rep     movsd
+    lea     rdi,[rip+cfg_file_buf]
+    lea     rsi,[rip+cfg_magic]
+    mov     ecx,8
+    repe cmpsb
+    jne .ii_done
+    mov ebx,INPUT_BIND_COUNT
+    jmp .cfg_validate
+.legacy_cfg:
+    lea     rdi,[rip+cfg_file_buf]
+    lea     rsi,[rip+cfg_magic_old]
+    mov     ecx,8
+    repe cmpsb
+    jne .ii_done
+    mov ebx,8
+.cfg_validate:
+    # Validate before committing either device map.
+    lea rsi,[rip+cfg_file_buf+8]
+    xor ecx,ecx
+.validate_keys:
+    cmp ecx,ebx
+    jae .validate_pad_start
+    mov eax,dword ptr [rsi+rcx*4]
+    test eax,eax
+    jz 1f
+    cmp eax,8
+    jb .ii_done
+    cmp eax,255
+    ja .ii_done
+1:  inc ecx
+    jmp .validate_keys
+.validate_pad_start:
+    lea rdi,[rsi+rbx*4]
+    xor ecx,ecx
+.validate_pad:
+    cmp ecx,ebx
+    jae .commit_cfg
+    mov eax,dword ptr [rdi+rcx*4]
+    cmp eax,-1
+    je 2f
+    cmp eax,255
+    ja .ii_done
+2:  inc ecx
+    jmp .validate_pad
+.commit_cfg:
+    lea rdi,[rip+ui_kbd_map]
+    mov ecx,ebx
+    rep movsd
+    lea rdi,[rip+ui_pad_map]
+    mov ecx,ebx
+    rep movsd
+    cmp ebx,8
+    jne .ii_done
+    # Legacy 255 meant unbound/axis-handled. Its modern sentinel is -1.
+    lea rdi,[rip+ui_pad_map]
+    mov ecx,8
+1:  cmp dword ptr [rdi],255
+    jne 2f
+    mov dword ptr [rdi],-1
+2:  add rdi,4
+    dec ecx
+    jnz 1b
 
 .ii_done:
     pop     r12
@@ -326,44 +371,34 @@ ui_input_save:
     push    r12
     mov     r12, rdi
 
-    lea     rdi, [rip + cfg_file_buf]
-    lea     rsi, [rip + cfg_magic]
-    mov     ecx, 8
-    rep     movsb
-    lea     rsi, [rip + ui_kbd_map]
-    mov     ecx, 8
-    rep     movsd
-    lea     rsi, [rip + ui_pad_map]
-    mov     ecx, 8
-    rep     movsd
-
-    mov     rdi, r12
-    lea     rsi, [rip + ic_tmp_path]
-    lea     rdx, [rip + cfg_rel_path]
-    call    ui_build_data_path
-
-    mov     eax, SYS_OPEN
-    lea     rdi, [rip + ic_tmp_path]
-    mov     esi, (O_WRONLY | O_CREAT | O_TRUNC)
-    mov     edx, FILE_MODE_644
-    syscall
-    test    rax, rax
-    js      .is_done
-    mov     ebx, eax
-
-    mov     eax, SYS_WRITE
-    mov     edi, ebx
-    lea     rsi, [rip + cfg_file_buf]
-    mov     edx, 72
-    syscall
-
-    mov     eax, SYS_CLOSE
-    mov     edi, ebx
-    syscall
-
-    mov     rdi, r12
-    lea     rsi, [rip + str_toast_cfg_s]
-    call    ui_toast
+    lea rdi,[rip+cfg_file_buf]
+    lea rsi,[rip+cfg_magic]
+    mov ecx,8
+    rep movsb
+    lea rsi,[rip+ui_kbd_map]
+    mov ecx,INPUT_BIND_COUNT
+    rep movsd
+    lea rsi,[rip+ui_pad_map]
+    mov ecx,INPUT_BIND_COUNT
+    rep movsd
+    mov rdi,r12
+    lea rsi,[rip+ic_tmp_path]
+    lea rdx,[rip+cfg_rel_path]
+    call ui_build_data_path
+    lea rdi,[rip+ic_tmp_path]
+    lea rsi,[rip+cfg_file_buf]
+    mov edx,104
+    call ui_write_atomic
+    test eax,eax
+    jnz .is_fail
+    mov rdi,r12
+    lea rsi,[rip+str_toast_cfg_s]
+    call ui_toast
+    jmp .is_done
+.is_fail:
+    mov rdi,r12
+    lea rsi,[rip+str_toast_cfg_fail]
+    call ui_toast
 .is_done:
     pop     r12
     pop     rbx
@@ -418,8 +453,16 @@ ui_pad_poll:
     lea     rsi, [rip + js_ev_buf]
     mov     edx, 8
     syscall
-    cmp     rax, 8
-    jne     .pp_done
+    cmp     rax,8
+    je      .pp_event
+    cmp     rax,-4
+    je      .pp_read
+    cmp     rax,-11
+    je      .pp_done
+    mov     rdi,r12
+    call    ui_pad_close
+    jmp     .pp_done
+.pp_event:
 
     # struct js_event: u32 time (0), i16 value (4), u8 type (6), u8 number (7)
     movsx   r8d, word ptr [rip + js_ev_buf + 4]   # value
@@ -433,45 +476,74 @@ ui_pad_poll:
     je      .pp_axis
     jmp     .pp_read
 
-.pp_btn:
-    # Auto-switch active device to PAD on real button press
-    test    r8d, r8d
-    jz      1f
-    mov     byte ptr [r12 + UI_ACTIVE_DEV], 1
-    # Check if Input Config screen is waiting for a gamepad button
-    cmp     dword ptr [r12 + UI_MODE], UI_MODE_INPUT_CFG
-    jne     1f
-    cmp     byte ptr [r12 + UI_INPUT_TAB], 1
-    jne     1f
-    cmp     byte ptr [r12 + UI_INPUT_WAIT], 1
-    jne     1f
-    mov     eax, dword ptr [r12 + UI_INPUT_SEL]
-    and     eax, 7
-    lea     rdx, [rip + ui_pad_map]
-    mov     dword ptr [rdx + rax*4], r10d
-    mov     byte ptr [r12 + UI_INPUT_WAIT], 0
-    jmp     .pp_read
-
-1:  # Match r10d against ui_pad_map[0..7]
-    lea     rsi, [rip + ui_pad_map]
-    xor     ecx, ecx
+ .pp_btn:
+    # Input-config capture consumes actual press; initial-state events cannot
+    # bind a control or fire save/load while a device is attaching.
+    test r8d,r8d
+    jz .pad_game
+    mov byte ptr [r12+UI_ACTIVE_DEV],1
+    test byte ptr [rip+js_ev_buf+6],0x80
+    jnz .pad_game
+    cmp dword ptr [r12+UI_MODE],UI_MODE_INPUT_CFG
+    jne .pad_game
+    cmp byte ptr [r12+UI_INPUT_TAB],1
+    jne .pp_read
+    cmp byte ptr [r12+UI_INPUT_WAIT],1
+    jne .pp_read
+    mov rdi,r12
+    mov esi,r10d
+    call ui_bind_assign
+    jmp .pp_read
+.pad_game:
+    lea rsi,[rip+ui_pad_map]
+    xor ecx,ecx
 .pp_mloop:
-    cmp     ecx, 8
-    jge     .pp_read
-    cmp     r10d, dword ptr [rsi + rcx*4]
-    jne     .pp_mnext
-    mov     eax, 1
-    shl     eax, cl                 # JOY_* bit
-    test    r8d, r8d
-    jz      .pp_rel
-    not     al
-    and     byte ptr [r12 + UI_PAD_JOYPAD], al
-    jmp     .pp_mnext
+    cmp ecx,INPUT_BIND_COUNT
+    jge .pp_read
+    cmp r10d,dword ptr [rsi+rcx*4]
+    jne .pp_mnext
+    cmp ecx,8
+    jae .pad_hot
+    mov eax,1
+    shl eax,cl
+    test r8d,r8d
+    jz .pp_rel
+    not al
+    and byte ptr [r12+UI_PAD_JOYPAD],al
+    jmp .pp_mnext
 .pp_rel:
-    or      byte ptr [r12 + UI_PAD_JOYPAD], al
+    or byte ptr [r12+UI_PAD_JOYPAD],al
+    jmp .pp_mnext
+.pad_hot:
+    # A distinct four-bit held mask, independent of the guest joypad.
+    test byte ptr [rip+js_ev_buf+6],0x80
+    jnz .pp_mnext
+    cmp dword ptr [r12+UI_MODE],UI_MODE_INPUT_CFG
+    je .pp_mnext
+    push rcx
+    sub ecx,8
+    mov eax,1
+    shl eax,cl
+    test r8d,r8d
+    jz .pad_hot_up
+    test byte ptr [r12+UI_PAD_HOT],al
+    jnz .pad_hot_done
+    or byte ptr [r12+UI_PAD_HOT],al
+    cmp eax,HOT_SAVE
+    jne 1f
+    or dword ptr [r12+UI_PAD_ACTIONS],UI_ACT_SAVE
+1:  cmp eax,HOT_LOAD
+    jne .pad_hot_done
+    or dword ptr [r12+UI_PAD_ACTIONS],UI_ACT_LOAD
+    jmp .pad_hot_done
+.pad_hot_up:
+    not al
+    and byte ptr [r12+UI_PAD_HOT],al
+.pad_hot_done:
+    pop rcx
 .pp_mnext:
-    inc     ecx
-    jmp     .pp_mloop
+    inc ecx
+    jmp .pp_mloop
 
 .pp_axis:
     # Axis 0 / 6 = X (Left/Right), Axis 1 / 7 = Y (Up/Down)
@@ -528,14 +600,17 @@ ui_pad_close:
     pop     rdi
     mov     dword ptr [rdi + UI_PAD_FD], -1
     mov     byte  ptr [rdi + UI_PAD_ACTIVE], 0
+    mov     byte ptr [rdi+UI_PAD_JOYPAD],0xff
+    mov     byte ptr [rdi+UI_PAD_HOT],0
+    mov     byte ptr [rdi+UI_ACTIVE_DEV],0
 1:  ret
 
 # Helper: format key/button label in rax (val in eax, tab in r15b)
 fmt_bind_name:
-    test    eax, eax
-    jz      .fb_none
     test    r15b, r15b
     jnz     .fb_pad
+    test    eax, eax
+    jz      .fb_none
     cmp     eax, 111
     jne     1f
     lea     rax, [rip + str_k_up]
@@ -576,30 +651,60 @@ fmt_bind_name:
     jne     10f
     lea     rax, [rip + str_k_spc]
     ret
-10: # Generic "KEY <num>"
+10: cmp     eax,56
+    jne 12f
+    lea rax,[rip+str_k_b]
+    ret
+12: cmp eax,28
+    jne 13f
+    lea rax,[rip+str_k_t]
+    ret
+13: cmp eax,72
+    jne 14f
+    lea rax,[rip+str_k_f6]
+    ret
+14: cmp eax,74
+    jne 15f
+    lea rax,[rip+str_k_f8]
+    ret
+15: # Generic "KEY <num>"
     lea     rdi, [rip + ic_num_buf]
     mov     dword ptr [rdi], 0x2059454B  # "KEY "
     add     rdi, 4
     jmp     .fb_num
 .fb_pad:
-    cmp     eax, 0xFF
+    cmp     eax, -1
     je      .fb_none
     lea     rdi, [rip + ic_num_buf]
     mov     dword ptr [rdi], 0x204E5442  # "BTN "
     add     rdi, 4
-.fb_num:
-    xor     edx, edx
-    mov     ecx, 10
-    div     ecx
-    test    eax, eax
-    jz      11f
-    add     al, '0'
-    mov     byte ptr [rdi], al
-    inc     rdi
-11: add     dl, '0'
-    mov     byte ptr [rdi], dl
-    mov     byte ptr [rdi + 1], 0
-    lea     rax, [rip + ic_num_buf]
+ .fb_num:
+    xor edx,edx
+    mov ecx,100
+    div ecx
+    test eax,eax
+    jz 1f
+    add al,'0'
+    mov byte ptr [rdi],al
+    inc rdi
+    mov r8d,1
+    jmp 2f
+1:  xor r8d,r8d
+2:  mov eax,edx
+    xor edx,edx
+    mov ecx,10
+    div ecx
+    test eax,eax
+    jnz 3f
+    test r8d,r8d
+    jz 4f
+3:  add al,'0'
+    mov byte ptr [rdi],al
+    inc rdi
+4:  add dl,'0'
+    mov byte ptr [rdi],dl
+    mov byte ptr [rdi+1],0
+    lea rax,[rip+ic_num_buf]
     ret
 .fb_none:
     lea     rax, [rip + str_ic_none]
@@ -657,7 +762,7 @@ ui_draw_input_cfg:
     lea     rcx, [rip + str_ic_pad_on]
     mov     r8d, dword ptr [r13 + 36]
 1:  mov     rdi, r12
-    lea     esi, [r14d - 180]
+    lea     esi, [r14d - 190]
     mov     edx, 62
     xor     r9d, r9d
     call    ui_draw_text
@@ -706,14 +811,14 @@ ui_draw_input_cfg:
 33: xor     r9d, r9d
     call    ui_draw_text
 
-    # 8 binding rows (y = 124 + row * 28, h = 24)
+    # 12 binding rows (y = 118 + row * 19, h = 17)
     xor     ebx, ebx
 .ic_row:
-    cmp     ebx, 8
+    cmp     ebx, INPUT_BIND_COUNT
     jge     .ic_btns
     mov     edx, ebx
-    imul    edx, 28
-    add     edx, 124
+    imul    edx, 19
+    add     edx, 118
     push    rdx
 
     mov     r9d, dword ptr [r13 + 8]
@@ -724,14 +829,14 @@ ui_draw_input_cfg:
     mov     rdi, r12
     mov     esi, 76
     lea     ecx, [r14d - 152]
-    mov     r8d, 24
+    mov     r8d, 17
     call    ui_draw_fill_rect
 
     # Left: DMG button name
     lea     rax, [rip + btn_names]
     mov     rcx, qword ptr [rax + rbx*8]
     mov     rdx, qword ptr [rsp]
-    add     edx, 8
+    add     edx, 5
     mov     rdi, r12
     mov     esi, 92
     mov     r8d, dword ptr [r13 + 28]
@@ -758,7 +863,7 @@ ui_draw_input_cfg:
     call    fmt_bind_name
 .ic_draw_val:
     mov     rdx, qword ptr [rsp]
-    add     edx, 8
+    add     edx, 5
     mov     rdi, r12
     lea     esi, [r14d - 220]
     mov     rcx, rax
@@ -867,23 +972,26 @@ ui_handle_input_cfg_click:
     mov     byte ptr [r12 + UI_INPUT_WAIT], 0
     jmp     .hck_stay
 
-.hck_rows:
-    # 8 binding rows (y=124..348)
-    cmp     edx, 124
-    jl      .hck_btns
-    cmp     edx, 348
-    jge     .hck_btns
-    cmp     esi, 76
-    jl      .hck_stay
-    lea     eax, [edx - 124]
-    xor     edx, edx
-    mov     ecx, 28
-    div     ecx
-    cmp     eax, 8
-    jge     .hck_stay
-    mov     dword ptr [r12 + UI_INPUT_SEL], eax
-    mov     byte ptr [r12 + UI_INPUT_WAIT], 1
-    jmp     .hck_stay
+ .hck_rows:
+    cmp edx,118
+    jl .hck_btns
+    cmp edx,346
+    jge .hck_btns
+    cmp esi,76
+    jl .hck_stay
+    cmp esi,564
+    jge .hck_stay
+    lea eax,[edx-118]
+    xor edx,edx
+    mov ecx,19
+    div ecx
+    cmp eax,INPUT_BIND_COUNT
+    jae .hck_stay
+    cmp edx,17
+    jae .hck_stay
+    mov dword ptr [r12+UI_INPUT_SEL],eax
+    mov byte ptr [r12+UI_INPUT_WAIT],1
+    jmp .hck_stay
 
 .hck_btns:
     cmp     edx, 368
@@ -897,6 +1005,8 @@ ui_handle_input_cfg_click:
     jge     .hb_sav
     mov     rdi, r12
     call    ui_input_reset_defaults
+    mov     rdi,r12
+    call    ui_clear_held
     mov     byte ptr [r12 + UI_INPUT_WAIT], 0
     mov     rdi, r12
     lea     rsi, [rip + str_toast_cfg_r]
@@ -919,12 +1029,17 @@ ui_handle_input_cfg_click:
     cmp     esi, 426
     jge     .hb_ret
     mov     eax, dword ptr [r12 + UI_INPUT_SEL]
-    and     eax, 7
+    cmp     eax,INPUT_BIND_COUNT
+    jae     .hck_stay
     lea     rcx, [rip + ui_kbd_map]
     cmp     byte ptr [r12 + UI_INPUT_TAB], 0
     je      1f
     lea     rcx, [rip + ui_pad_map]
+    mov     dword ptr [rcx+rax*4],-1
+    jmp     2f
 1:  mov     dword ptr [rcx + rax*4], 0
+2:  mov     rdi,r12
+    call    ui_clear_held
     mov     byte ptr [r12 + UI_INPUT_WAIT], 0
     mov     rdi, r12
     lea     rsi, [rip + str_toast_cfg_u]
@@ -950,15 +1065,75 @@ ui_handle_input_cfg_click:
 # Assigns pressed keycode if in Keyboard capture mode.
 # ------------------------------------------------------------------------------
 ui_handle_input_cfg_key:
-    cmp     byte ptr [rdi + UI_INPUT_TAB], 0
-    jne     1f
-    cmp     byte ptr [rdi + UI_INPUT_WAIT], 1
-    jne     1f
-    test    esi, esi
-    jz      1f
-    mov     eax, dword ptr [rdi + UI_INPUT_SEL]
-    and     eax, 7
-    lea     rdx, [rip + ui_kbd_map]
-    mov     dword ptr [rdx + rax*4], esi
-    mov     byte ptr [rdi + UI_INPUT_WAIT], 0
+    cmp byte ptr [rdi+UI_INPUT_TAB],0
+    jne 1f
+    cmp byte ptr [rdi+UI_INPUT_WAIT],1
+    jne 1f
+    jmp ui_bind_assign
 1:  ret
+
+# Clear both held host masks on assignment/modal boundaries, without
+# affecting guest state until the next normal frame.
+.global ui_clear_held
+ui_clear_held:
+    mov byte ptr [rdi+UI_KBD_JOYPAD],0xff
+    mov byte ptr [rdi+UI_PAD_JOYPAD],0xff
+    mov byte ptr [rdi+UI_KBD_HOT],0
+    mov byte ptr [rdi+UI_PAD_HOT],0
+    mov byte ptr [rdi+UI_RW_HELD],0
+    mov byte ptr [rdi+UI_FF_HELD],0
+    mov dword ptr [rdi+UI_PAD_ACTIONS],0
+    ret
+
+# Reject duplicate/reserved assignments, retaining existing map on failure.
+ui_bind_assign:
+    mov eax,dword ptr [rdi+UI_INPUT_SEL]
+    cmp eax,INPUT_BIND_COUNT
+    jae .bind_bad
+    cmp byte ptr [rdi+UI_INPUT_TAB],1
+    je .bind_pad
+    cmp esi,8
+    jb .bind_bad
+    cmp esi,255
+    ja .bind_bad
+    cmp esi,9                    # Escape
+    je .bind_bad
+    cmp esi,67                   # F1
+    je .bind_bad
+    cmp esi,69                   # F3
+    je .bind_bad
+    cmp esi,71                   # F5
+    je .bind_bad
+    cmp esi,75                   # F9
+    je .bind_bad
+    cmp esi,76                   # F10
+    je .bind_bad
+    cmp esi,24                   # Q
+    je .bind_bad
+    cmp esi,27                   # R
+    je .bind_bad
+    cmp esi,58                   # M
+    je .bind_bad
+    lea rdx,[rip+ui_kbd_map]
+    jmp .bind_check
+.bind_pad:
+    cmp esi,255
+    ja .bind_bad
+    lea rdx,[rip+ui_pad_map]
+.bind_check:
+    xor ecx,ecx
+1:  cmp ecx,INPUT_BIND_COUNT
+    jae .bind_ok
+    cmp ecx,eax
+    je 2f
+    cmp dword ptr [rdx+rcx*4],esi
+    je .bind_bad
+2:  inc ecx
+    jmp 1b
+.bind_ok:
+    mov dword ptr [rdx+rax*4],esi
+    mov byte ptr [rdi+UI_INPUT_WAIT],0
+    jmp ui_clear_held
+.bind_bad:
+    lea rsi,[rip+str_toast_conflict]
+    jmp ui_toast

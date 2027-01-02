@@ -1,4 +1,4 @@
-# MiloGB — Pure x86-64 ASM Original Game Boy (DMG) Emulator (v0.1.1)
+# MiloGB — Pure x86-64 ASM Original Game Boy (DMG) Emulator (v0.1.2)
 # GNU as and ld; Linux x86-64 syscalls without a libc dependency.
 
 AS       := as
@@ -10,16 +10,17 @@ CORE_OBJ := $(patsubst core/%.s,$(BUILD)/core_%.o,$(CORE_SRC))
 CORE_LIB := $(BUILD)/libmilogb.so
 
 FRONT_OBJ := $(BUILD)/frontend_main.o
+ENTRY_OBJ := $(BUILD)/frontend_entry.o
 FRONT_BIN := $(BUILD)/milogb
 
-UI_SRC := frontend/ui/draw.s frontend/ui/romlist.s frontend/ui/x11.s frontend/ui/tty.s frontend/ui/audio.s frontend/ui/features.s frontend/ui/input_cfg.s frontend/ui/ui_theme.s frontend/ui/ui_main.s
+UI_SRC := frontend/ui/draw.s frontend/ui/romload.s frontend/ui/x11.s frontend/ui/tty.s frontend/ui/audio.s frontend/ui/features.s frontend/ui/persist.s frontend/ui/picker.s frontend/ui/path_entry.s frontend/ui/history.s frontend/ui/input_cfg.s frontend/ui/ui_theme.s frontend/ui/ui_main.s
 UI_OBJ := $(patsubst frontend/ui/%.s,$(BUILD)/ui_%.o,$(UI_SRC))
-UI_BIN := $(BUILD)/milogb-ui
+
 
 
 .PHONY: all core frontend ui test clean
 
-all: core frontend ui
+all: frontend
 
 $(BUILD):
 	mkdir -p $(BUILD)
@@ -34,25 +35,23 @@ $(CORE_LIB): $(CORE_OBJ)
 $(FRONT_OBJ): frontend/main.s core/defs.inc | $(BUILD)
 	$(AS) --64 -o $@ $<
 
-frontend: $(FRONT_BIN)
-$(FRONT_BIN): $(FRONT_OBJ) $(CORE_OBJ)
-	$(LD) -z noexecstack -o $@ $(FRONT_OBJ) $(CORE_OBJ)
+$(ENTRY_OBJ): frontend/entry.s | $(BUILD)
+	$(AS) --64 -o $@ $<
+
+frontend ui: $(FRONT_BIN)
+$(FRONT_BIN): $(ENTRY_OBJ) $(FRONT_OBJ) $(UI_OBJ) $(CORE_OBJ)
+	$(LD) -z noexecstack -o $@ $(ENTRY_OBJ) $(FRONT_OBJ) $(UI_OBJ) $(CORE_OBJ)
 
 $(BUILD)/ui_%.o: frontend/ui/%.s frontend/ui/ui_defs.inc core/defs.inc | $(BUILD)
 	$(AS) --64 -o $@ $<
 
-ui: $(UI_BIN)
-$(UI_BIN): $(UI_OBJ) $(CORE_OBJ)
-	$(LD) -z noexecstack -o $@ $(UI_OBJ) $(CORE_OBJ)
 
-test: all
+test: all core
 	python3 tests/make_test_rom.py $(BUILD)/test_rom.gb
 	@echo "=== Static launchers: zero runtime libraries or ELF interpreter ==="
 	readelf -d $(CORE_LIB) | grep -E 'NEEDED' || echo "  (0 NEEDED entries in libmilogb.so)"
 	! readelf -d $(FRONT_BIN) | grep -E 'NEEDED|RUNPATH'
 	! readelf -l $(FRONT_BIN) | grep INTERP
-	! readelf -d $(UI_BIN) | grep -E 'NEEDED|RUNPATH'
-	! readelf -l $(UI_BIN) | grep INTERP
 	@echo "=== --version ==="
 	./$(FRONT_BIN) --version
 	@echo "=== Running 5 frames + PGM + WAV + joypad ==="
@@ -61,6 +60,7 @@ test: all
 	@python3 -c 'import struct; d=open("$(BUILD)/test_audio.wav","rb").read(); assert d[:4]==b"RIFF" and d[8:12]==b"WAVE"; s=struct.unpack("<"+"h"*((len(d)-44)//2), d[44:]); print(f"WAV verified: {len(s)} samples, min={min(s)}, max={max(s)}, nonzero={sum(1 for x in s if x!=0)}")'
 
 	python3 tests/check_player.py
+	python3 tests/check_history.py
 
 clean:
 	rm -rf $(BUILD)

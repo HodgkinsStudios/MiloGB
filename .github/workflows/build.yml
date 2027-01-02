@@ -13,5 +13,5 @@ jobs:
       - run: make test
       - name: Verify player output
         run: |
-          ./build/milogb-ui --tty --no-audio --headless-frames 3 --dump-ui build/player.ppm build/test_rom.gb </dev/null >/dev/null
+          ./build/milogb --tty --no-audio --headless-frames 3 --dump-ui build/player.ppm build/test_rom.gb </dev/null >/dev/null
           test -s build/player.ppm

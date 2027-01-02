@@ -1,36 +1,47 @@
 # Player guide
 
-Run `./milogb-ui` in the binary distribution or `./build/milogb-ui` in a source build. Supply an uncompressed ROM path to start immediately, or a directory to use in the ROM browser. Both .gb and .gbc filenames are recognized, but only software that runs on a monochrome Game Boy is in scope. Scanning a .gbc file does not enable Color hardware.
+Run `./milogb` in the binary distribution or `./build/milogb` in a source build. The single executable launches the desktop by default. Use `--gui` to force desktop mode or `--cli` to invoke the command-line runner. Supply an uncompressed ROM file path to start immediately. The player has no managed ROM collection, directory scanner or recent-file list. Both .gb and .gbc filenames (including mixed-case extensions) are recognized; only cartridges compatible with monochrome Game Boy hardware are in scope.
 
-## Controls
+## Open a cartridge
 
-| Action | Default |
+Select **File → Open ROM**, press F1, or choose **Open ROM** on the welcome screen. If installed, the desktop uses the native `zenity` or `kdialog` chooser starting in Downloads, or HOME if Downloads is absent. Neither program is required. Without one, a simple manual path field opens instead, starting in Downloads if available. Type one absolute or relative file path, use Ctrl+A to clear and Backspace to edit, then Enter/Open; Escape/Cancel exits without changing the active cartridge. The raw X11 fallback accepts ordinary ASCII including mixed-case names and spaces; native chooser/direct command-line paths also handle other filesystem names. Canceling or selecting an invalid file leaves the current cartridge and rewind history intact.
+
+## Default desktop controls
+
+| Action | Key |
 | --- | --- |
 | Move | Arrow keys |
 | A / B | Z / X |
 | Start / Select | Enter / Backspace |
-| Open browser / Reset / Pause | F1 / F3 / F5 |
+| Open ROM / Reset / Pause | F1 / F3 / F5 |
+| Rewind (hold) / fast-forward (hold) | B / T |
 | Save state / Load state | F6 / F8 |
 | Screenshot / Menu | F9 / F10 |
-| Toggle fullscreen / Mute / Quit | Escape / M / Q |
+| Fullscreen / Mute / Quit | Escape / M / Q |
 
-Escape also closes a modal. Under **Config → Input**, choose the keyboard or gamepad tab to change bindings. The X11 player reads standard Linux joystick nodes (/dev/input/js0 through js3); permissions and hardware availability depend on your host. Terminal input uses a separate backend and does not provide identical desktop key handling.
+Under **Config → Input**, select Keyboard or Gamepad. Select a row and press the new key/button, then Save. The four transport controls are separately configurable; the default gamepad transport buttons are unassigned. Escape exits the panel. The X11 player reads Linux joystick nodes (/dev/input/js0 through js3) and auto-selects the active input device on activity. Terminal mode cannot report key release; B/T toggle rewind/fast-forward, O opens the manual path field, and [ / ] save/load. The terminal uses fixed keyboard controls, while compatible joystick bindings remain available.
 
-Use **Emulation** to select a state slot or a slower playback speed; **View** controls appearance and screenshots. The player places its data below `~/.local/share/HodgkinsStudios/MiloGB/`:
+## Rewind, fast-forward and states
 
-- `SaveState/`: five numbered slots shared across cartridges. Load with the same ROM and build; do not treat these files as a portable battery-save format.
+Hold rewind to move through up to 600 recent guest frames (approximately ten seconds at normal speed); the real generated sound is played in reverse sample order. It stops at the oldest available frame without replaying old sound. Release to resume from the restored point. Hold fast-forward for 2× speed, including faster sound; every guest frame is executed and presented. Rewind takes priority if both controls are held.
+
+Use **Emulation** to select one of five save slots or 50%/25% playback speed. A new ROM, reset or successful save-state load clears the temporary rewind history. Failed loads do not erase it. The player stores only ordinary persistent data below `~/.local/share/HodgkinsStudios/MiloGB/`:
+
+- `SaveState/`: five numbered raw 81,920-byte slots. Existing same-cartridge slots remain readable; these raw files contain no ROM identity and are not a portable battery-save format.
 - `Screenshots/`: PPM captures.
-- `config/`: keyboard and gamepad bindings.
+- `config/`: keyboard/gamepad bindings, including transport controls. Existing configuration loads without conversion until Save is selected.
 
 ## Display and sound
 
-Use `--x11` with a local X server, or `--tty` in a true-color terminal. The desktop options include `--scale 1` through `4`, `--palette 0` through `3` (DMG, Pocket, amber and grayscale), and `--theme 0` or `1` (dark/light). Live sound is optional and uses the OSS device `/dev/dsp`, not a native PipeWire or PulseAudio backend. Use `--no-audio` for silent operation. At normal speed, every guest frame is executed. Persistent audio-device backpressure pauses the player with a notice; resume when the device recovers, or mute to play silently. The on-screen FPS counter measures guest frames, not redraws. Fast-forward and slower playback remain explicit player controls.
+The desktop has a larger 640 × 512 initial logical canvas and a default 3× viewport. It fits the window/monitor and preserves the 160 × 144 guest aspect ratio at an integer scale. Use `--scale 1` through `4`, or fullscreen for a fitting larger integer scale. The four palettes and light/dark themes remain available.
 
-## CLI
+Use `--x11` with a local X server, or `--tty` for a true-color terminal. Live sound is optional, uses an OSS-compatible `/dev/dsp` and follows the transport rate. Persistent device backpressure pauses the player before the next transition, preserving unsent audio; resume when the device recovers or mute for silent operation. Explicit transport changes discard stale queued audio. `--no-audio` disables the host device without changing the guest APU or rewind PCM.
+
+## Command line
 
 ```sh
-./milogb --info game.gb
-./milogb --frames 120 --dump-fb frame.pgm --dump-wav audio.wav game.gb
+./milogb --cli --info game.gb
+./milogb --cli --frames 120 --dump-fb frame.pgm --dump-wav audio.wav game.gb
 ```
 
-`--keys` accepts an active-low hexadecimal joypad byte (FF = released). Bits 0–7 correspond to A, B, Select, Start, Right, Left, Up and Down (the raw core ABI). Use `--help` on either executable for its options.
+`--keys` accepts a raw active-low hexadecimal joypad byte (FF = released). Bits 0–7 correspond to A, B, Select, Start, Right, Left, Up and Down. Existing unambiguous CLI flags select the CLI even without `--cli`; use `--gui --help` or `--cli --help` for the mode-specific options.

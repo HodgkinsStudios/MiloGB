@@ -41,16 +41,20 @@ def main():
         env = dict(os.environ, HOME=str(home))
         for scale in range(1, 5):
             ppm = root / f"player-{scale}.ppm"
-            run(BUILD / "milogb-ui", "--tty", "--no-audio", "--scale", scale,
+            run(BUILD / "milogb", "--tty", "--no-audio", "--scale", scale,
                 "--headless-frames", 3, "--dump-ui", ppm, rom, env=env)
             assert ppm.read_bytes().startswith(b"P6\n")
         data = home / ".local/share/HodgkinsStudios/MiloGB"
         assert {p.name for p in data.iterdir()} == {"SaveState", "Screenshots", "config"}
         help_image = root / "help.ppm"
-        run(BUILD / "milogb-ui", "--tty", "--no-audio", "--open-menu", 4,
+        run(BUILD / "milogb", "--tty", "--no-audio", "--open-menu", 4,
             "--headless-frames", 1, "--dump-ui", help_image, rom, env=env)
         assert help_image.read_bytes().startswith(b"P6\n")
-        print("Player: active-low A, scales 1–4, Help menu and clean data layout PASS")
+        entry_image = root / "path-entry.ppm"
+        run(BUILD / "milogb", "--gui", "--tty", "--no-audio", "--path-entry",
+            "--headless-frames", 1, "--dump-ui", entry_image, env=env)
+        assert entry_image.read_bytes().startswith(b"P6\n")
+        print("Player: active-low A, scales 1–4, Help menu, manual path field and clean data layout PASS")
 
 if __name__ == "__main__":
     main()

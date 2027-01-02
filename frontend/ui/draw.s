@@ -7,7 +7,7 @@
 # - 4 curated 4-shade palettes (BGRA 32-bit for X11 ZPixmap & PPM dump)
 # - Nearest-neighbor integer scaler (1x..4x)
 # - Filled rect, horizontal line, compact 5x7 ASCII bitmap font blitter
-# - Status bar HUD, ROM Browser overlay, and Pause Menu overlay
+# - Status bar and software drawing primitives
 # ==============================================================================
 
 .section .rodata
@@ -33,16 +33,6 @@ pal_n3: .asciz "B&W"
 ui_palette_names:
     .quad pal_n0, pal_n1, pal_n2, pal_n3
 
-lbl_browser_title: .asciz "MILOGB ROM BROWSER"
-lbl_browser_hint:  .asciz "UP/DN:SELECT  ENTER:LOAD  ESC:QUIT"
-lbl_no_roms:       .asciz "NO .GB/.GBC ROMS FOUND"
-lbl_pause_title:   .asciz "PAUSED"
-lbl_p_resume:      .asciz "RESUME"
-lbl_p_reset:       .asciz "RESET ROM"
-lbl_p_pal:         .asciz "PALETTE:"
-lbl_p_scale:       .asciz "SCALE:"
-lbl_p_mute:        .asciz "AUDIO:"
-lbl_p_quit:        .asciz "ROM BROWSER / QUIT"
 lbl_on:            .asciz "ON"
 lbl_muted:         .asciz "MUTE"
 lbl_fps_pfx:       .asciz " FPS"
@@ -121,6 +111,108 @@ font_5x7:
     .byte 0x04,0x0A,0x11,0x00,0x00,0x00,0x00  # 0x5E '^'
     .byte 0x00,0x00,0x00,0x00,0x00,0x00,0x1F  # 0x5F '_'
 
+# Readable 7x10 nearest-neighbor expansion of the built-in 5x7 font.
+font_7x10:
+    .byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00
+    .byte 0x0c,0x0c,0x0c,0x0c,0x0c,0x0c,0x0c,0x0c,0x00,0x0c
+    .byte 0x12,0x12,0x12,0x00,0x00,0x00,0x00,0x00,0x00,0x00
+    .byte 0x12,0x12,0x12,0x7f,0x7f,0x12,0x7f,0x7f,0x12,0x12
+    .byte 0x0c,0x0c,0x1f,0x6c,0x6c,0x1e,0x0d,0x0d,0x7e,0x0c
+    .byte 0x70,0x70,0x71,0x02,0x02,0x0c,0x10,0x10,0x63,0x03
+    .byte 0x1c,0x1c,0x62,0x6c,0x6c,0x10,0x6d,0x6d,0x62,0x1d
+    .byte 0x0c,0x0c,0x0c,0x00,0x00,0x00,0x00,0x00,0x00,0x00
+    .byte 0x02,0x02,0x0c,0x10,0x10,0x10,0x10,0x10,0x0c,0x02
+    .byte 0x10,0x10,0x0c,0x02,0x02,0x02,0x02,0x02,0x0c,0x10
+    .byte 0x00,0x00,0x0c,0x6d,0x6d,0x1e,0x6d,0x6d,0x0c,0x00
+    .byte 0x00,0x00,0x0c,0x0c,0x0c,0x7f,0x0c,0x0c,0x0c,0x00
+    .byte 0x00,0x00,0x00,0x00,0x00,0x00,0x0c,0x0c,0x0c,0x10
+    .byte 0x00,0x00,0x00,0x00,0x00,0x7f,0x00,0x00,0x00,0x00
+    .byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x1c,0x1c
+    .byte 0x01,0x01,0x01,0x02,0x02,0x0c,0x10,0x10,0x60,0x60
+    .byte 0x1e,0x1e,0x61,0x63,0x63,0x6d,0x71,0x71,0x61,0x1e
+    .byte 0x0c,0x0c,0x1c,0x0c,0x0c,0x0c,0x0c,0x0c,0x0c,0x1e
+    .byte 0x1e,0x1e,0x61,0x01,0x01,0x02,0x0c,0x0c,0x10,0x7f
+    .byte 0x7f,0x7f,0x02,0x0c,0x0c,0x02,0x01,0x01,0x61,0x1e
+    .byte 0x02,0x02,0x0e,0x12,0x12,0x62,0x7f,0x7f,0x02,0x02
+    .byte 0x7f,0x7f,0x60,0x7e,0x7e,0x01,0x01,0x01,0x61,0x1e
+    .byte 0x0e,0x0e,0x10,0x60,0x60,0x7e,0x61,0x61,0x61,0x1e
+    .byte 0x7f,0x7f,0x01,0x02,0x02,0x0c,0x10,0x10,0x10,0x10
+    .byte 0x1e,0x1e,0x61,0x61,0x61,0x1e,0x61,0x61,0x61,0x1e
+    .byte 0x1e,0x1e,0x61,0x61,0x61,0x1f,0x01,0x01,0x02,0x1c
+    .byte 0x00,0x00,0x1c,0x1c,0x1c,0x00,0x1c,0x1c,0x1c,0x00
+    .byte 0x00,0x00,0x0c,0x0c,0x0c,0x00,0x0c,0x0c,0x0c,0x10
+    .byte 0x02,0x02,0x0c,0x10,0x10,0x60,0x10,0x10,0x0c,0x02
+    .byte 0x00,0x00,0x00,0x7f,0x7f,0x00,0x7f,0x7f,0x00,0x00
+    .byte 0x10,0x10,0x0c,0x02,0x02,0x01,0x02,0x02,0x0c,0x10
+    .byte 0x1e,0x1e,0x61,0x01,0x01,0x02,0x0c,0x0c,0x00,0x0c
+    .byte 0x1e,0x1e,0x61,0x6f,0x6f,0x6d,0x6f,0x6f,0x60,0x1e
+    .byte 0x1e,0x1e,0x61,0x61,0x61,0x7f,0x61,0x61,0x61,0x61
+    .byte 0x7e,0x7e,0x61,0x61,0x61,0x7e,0x61,0x61,0x61,0x7e
+    .byte 0x1e,0x1e,0x61,0x60,0x60,0x60,0x60,0x60,0x61,0x1e
+    .byte 0x7c,0x7c,0x62,0x61,0x61,0x61,0x61,0x61,0x62,0x7c
+    .byte 0x7f,0x7f,0x60,0x60,0x60,0x7e,0x60,0x60,0x60,0x7f
+    .byte 0x7f,0x7f,0x60,0x60,0x60,0x7e,0x60,0x60,0x60,0x60
+    .byte 0x1e,0x1e,0x61,0x60,0x60,0x6f,0x61,0x61,0x61,0x1f
+    .byte 0x61,0x61,0x61,0x61,0x61,0x7f,0x61,0x61,0x61,0x61
+    .byte 0x1e,0x1e,0x0c,0x0c,0x0c,0x0c,0x0c,0x0c,0x0c,0x1e
+    .byte 0x0f,0x0f,0x02,0x02,0x02,0x02,0x02,0x02,0x62,0x1c
+    .byte 0x61,0x61,0x62,0x6c,0x6c,0x70,0x6c,0x6c,0x62,0x61
+    .byte 0x60,0x60,0x60,0x60,0x60,0x60,0x60,0x60,0x60,0x7f
+    .byte 0x61,0x61,0x73,0x6d,0x6d,0x6d,0x61,0x61,0x61,0x61
+    .byte 0x61,0x61,0x71,0x6d,0x6d,0x63,0x61,0x61,0x61,0x61
+    .byte 0x1e,0x1e,0x61,0x61,0x61,0x61,0x61,0x61,0x61,0x1e
+    .byte 0x7e,0x7e,0x61,0x61,0x61,0x7e,0x60,0x60,0x60,0x60
+    .byte 0x1e,0x1e,0x61,0x61,0x61,0x61,0x6d,0x6d,0x62,0x1d
+    .byte 0x7e,0x7e,0x61,0x61,0x61,0x7e,0x6c,0x6c,0x62,0x61
+    .byte 0x1f,0x1f,0x60,0x60,0x60,0x1e,0x01,0x01,0x01,0x7e
+    .byte 0x7f,0x7f,0x0c,0x0c,0x0c,0x0c,0x0c,0x0c,0x0c,0x0c
+    .byte 0x61,0x61,0x61,0x61,0x61,0x61,0x61,0x61,0x61,0x1e
+    .byte 0x61,0x61,0x61,0x61,0x61,0x61,0x61,0x61,0x12,0x0c
+    .byte 0x61,0x61,0x61,0x61,0x61,0x6d,0x6d,0x6d,0x73,0x61
+    .byte 0x61,0x61,0x61,0x12,0x12,0x0c,0x12,0x12,0x61,0x61
+    .byte 0x61,0x61,0x61,0x12,0x12,0x0c,0x0c,0x0c,0x0c,0x0c
+    .byte 0x7f,0x7f,0x01,0x02,0x02,0x0c,0x10,0x10,0x60,0x7f
+    .byte 0x1e,0x1e,0x10,0x10,0x10,0x10,0x10,0x10,0x10,0x1e
+    .byte 0x60,0x60,0x60,0x10,0x10,0x0c,0x02,0x02,0x01,0x01
+    .byte 0x1e,0x1e,0x02,0x02,0x02,0x02,0x02,0x02,0x02,0x1e
+    .byte 0x0c,0x0c,0x12,0x61,0x61,0x00,0x00,0x00,0x00,0x00
+    .byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x7f
+
+path_lower_font:
+    .byte 0,0,0,30,30,1,31,31,97,31
+    .byte 96,96,96,126,126,97,97,97,97,126
+    .byte 0,0,0,30,30,97,96,96,97,30
+    .byte 1,1,1,31,31,97,97,97,97,31
+    .byte 0,0,0,30,30,97,127,127,96,30
+    .byte 14,14,17,16,16,124,16,16,16,16
+    .byte 0,0,0,31,31,97,31,31,1,30
+    .byte 96,96,96,126,126,97,97,97,97,97
+    .byte 12,12,0,28,28,12,12,12,12,30
+    .byte 2,2,0,14,14,2,2,2,98,28
+    .byte 96,96,96,98,98,108,112,112,108,98
+    .byte 28,28,12,12,12,12,12,12,12,30
+    .byte 0,0,0,114,114,109,109,109,109,109
+    .byte 0,0,0,126,126,97,97,97,97,97
+    .byte 0,0,0,30,30,97,97,97,97,30
+    .byte 0,0,0,126,126,97,126,126,96,96
+    .byte 0,0,0,31,31,97,31,31,1,1
+    .byte 0,0,0,110,110,113,96,96,96,96
+    .byte 0,0,0,31,31,96,30,30,1,126
+    .byte 16,16,16,124,124,16,16,16,17,14
+    .byte 0,0,0,97,97,97,97,97,99,29
+    .byte 0,0,0,97,97,97,97,97,18,12
+    .byte 0,0,0,97,97,97,109,109,109,18
+    .byte 0,0,0,97,97,18,12,12,18,97
+    .byte 0,0,0,97,97,97,31,31,1,30
+    .byte 0,0,0,127,127,2,12,12,16,127
+
+path_punct_font:
+    .byte 16,16,12,0,0,0,0,0,0,0
+    .byte 2,2,12,12,12,16,12,12,12,2
+    .byte 12,12,12,12,12,12,12,12,12,12
+    .byte 16,16,12,12,12,2,12,12,12,16
+    .byte 0,0,0,17,17,110,0,0,0,0
+
 .bss
 .global ui_backbuf
 .align 16
@@ -135,8 +227,6 @@ num_buf:
 .global ui_draw_text
 .global ui_draw_gb_scaled
 .global ui_draw_status_bar
-.global ui_draw_browser
-.global ui_draw_pause_menu
 .global ui_dump_ppm
 
 # ------------------------------------------------------------------------------
@@ -206,7 +296,7 @@ ui_draw_fill_rect:
 
 # ------------------------------------------------------------------------------
 # ui_draw_char(state [rdi], x [esi], y [edx], ch [ecx], color [r8d])
-# Draws a 5x7 glyph (6px advance). Uppercases 'a'..'z'.
+# Draws a 7x10 glyph (8px advance). Uppercases 'a'..'z'.
 # ------------------------------------------------------------------------------
 ui_draw_char:
     push    rbx
@@ -215,6 +305,34 @@ ui_draw_char:
     push    r14
     push    r15
     movzx   eax, cl
+    test    ecx,0x100
+    jz      .dc_upper
+    cmp     eax,0x60
+    je      .dc_path_tick
+    cmp     eax,0x7b
+    jb      .dc_path_letters
+    cmp     eax,0x7e
+    ja      .dc_upper
+    sub     eax,0x7a
+    jmp     .dc_path_punct
+.dc_path_tick:
+    xor eax,eax
+.dc_path_punct:
+    imul eax,eax,10
+    lea r12,[rip+path_punct_font]
+    add r12,rax
+    jmp .dc_glyph
+.dc_path_letters:
+    cmp     eax,'a'
+    jb      .dc_upper
+    cmp     eax,'z'
+    ja      .dc_upper
+    sub     eax,'a'
+    imul    eax,eax,10
+    lea     r12,[rip+path_lower_font]
+    add     r12,rax
+    jmp     .dc_glyph
+.dc_upper:
     cmp     eax, 'a'
     jb      1f
     cmp     eax, 'z'
@@ -227,15 +345,16 @@ ui_draw_char:
     jmp     3f
 2:  mov     eax, '?'
 3:  sub     eax, 0x20
-    imul    eax, eax, 7
-    lea     r12, [rip + font_5x7]
+    imul    eax, eax, 10
+    lea     r12, [rip + font_7x10]
     add     r12, rax               # glyph row ptr
+.dc_glyph:
     lea     r13, [rip + ui_backbuf]
     mov     r14d, [rdi + UI_WIN_W]
     mov     r15d, [rdi + UI_WIN_H]
     xor     ebx, ebx               # row 0..6
 .dc_row:
-    cmp     ebx, 7
+    cmp     ebx, 10
     jae     .dc_done
     lea     eax, [edx + ebx]
     cmp     eax, 0
@@ -245,9 +364,9 @@ ui_draw_char:
     movzx   r9d, byte ptr [r12 + rbx]
     xor     r10d, r10d             # col 0..4
 .dc_col:
-    cmp     r10d, 5
+    cmp     r10d, 7
     jae     .dc_next_row
-    mov     r11d, 4
+    mov     r11d, 6
     sub     r11d, r10d
     bt      r9d, r11d
     jnc     .dc_skip_px
@@ -302,10 +421,47 @@ ui_draw_text:
     mov     edx, r14d
     call    ui_draw_char
     pop     r8
-    add     r13d, 6
+    add     r13d, 8
     inc     ebx
     jmp     .dt_loop
 .dt_done:
+    pop     r15
+    pop     r14
+    pop     r13
+    pop     r12
+    pop     rbx
+    ret
+
+.global ui_draw_path_text
+ui_draw_path_text:
+    push    rbx
+    push    r12
+    push    r13
+    push    r14
+    push    r15
+    mov     r12, rcx               # str
+    mov     r13d, esi              # cur x
+    mov     r14d, edx              # y
+    mov     r15d, r9d              # max_chars (0 = unlimited)
+    xor     ebx, ebx               # count
+.pt_loop:
+    test    r15d, r15d
+    jz      1f
+    cmp     ebx, r15d
+    jae     .pt_done
+1:  movzx   ecx, byte ptr [r12 + rbx]
+    test    ecx, ecx
+    jz      .pt_done
+    or      ecx,0x100
+    push    r8
+    mov     esi, r13d
+    mov     edx, r14d
+    call    ui_draw_char
+    pop     r8
+    add     r13d, 8
+    inc     ebx
+    jmp     .pt_loop
+.pt_done:
     pop     r15
     pop     r14
     pop     r13
@@ -497,305 +653,6 @@ ui_draw_status_bar:
     xor     r9d, r9d
     call    ui_draw_text
 .sb_compact:
-    pop     r12
-    pop     rbx
-    ret
-
-# ------------------------------------------------------------------------------
-# ui_draw_browser(state [rdi])
-# Renders the full-window ROM browser screen.
-# ------------------------------------------------------------------------------
-ui_draw_browser:
-    push    rbx
-    push    r12
-    push    r13
-    push    r14
-    # Background fill
-    xor     esi, esi
-    xor     edx, edx
-    mov     ecx, [rdi + UI_WIN_W]
-    mov     r8d, [rdi + UI_WIN_H]
-    mov     r9d, 0x00101618
-    call    ui_draw_fill_rect
-    # Header bar
-    xor     esi, esi
-    xor     edx, edx
-    mov     ecx, [rdi + UI_WIN_W]
-    mov     r8d, 28
-    mov     r9d, 0x001F3A32
-    call    ui_draw_fill_rect
-    mov     esi, 12
-    mov     edx, 10
-    lea     rcx, [rip + lbl_browser_title]
-    mov     r8d, 0x00E0F8D0
-    xor     r9d, r9d
-    call    ui_draw_text
-
-    # Footer bar
-    mov     edx, [rdi + UI_WIN_H]
-    sub     edx, 22
-    xor     esi, esi
-    mov     ecx, [rdi + UI_WIN_W]
-    mov     r8d, 22
-    mov     r9d, 0x00182226
-    call    ui_draw_fill_rect
-    mov     esi, 12
-    mov     edx, [rdi + UI_WIN_H]
-    sub     edx, 14
-    lea     rcx, [rip + lbl_browser_hint]
-    mov     r8d, 0x0088C070
-    xor     r9d, r9d
-    call    ui_draw_text
-
-    # Empty check
-    mov     r12d, [rdi + UI_ROM_COUNT]
-    test    r12d, r12d
-    jnz     .br_list
-    mov     esi, 24
-    mov     edx, 60
-    lea     rcx, [rip + lbl_no_roms]
-    mov     r8d, 0x00E08880
-    xor     r9d, r9d
-    call    ui_draw_text
-    jmp     .br_done
-
-.br_list:
-    # Visible rows = (win_h - 60) / 14
-    mov     eax, [rdi + UI_WIN_H]
-    sub     eax, 60
-    xor     edx, edx
-    mov     ecx, 14
-    div     ecx
-    mov     r13d, eax              # max visible rows
-    mov     r14d, [rdi + UI_ROM_SCROLL]
-    xor     ebx, ebx               # row idx
-.br_row:
-    cmp     ebx, r13d
-    jae     .br_done
-    lea     eax, [r14d + ebx]
-    cmp     eax, r12d
-    jae     .br_done
-    push    rax
-    mov     r10d, eax
-    mov     edx, ebx
-    imul    edx, 14
-    add     edx, 36
-    # Highlight selected row
-    cmp     r10d, [rdi + UI_ROM_SEL]
-    jne     .br_unsel
-    push    rdx
-    mov     esi, 8
-    mov     ecx, [rdi + UI_WIN_W]
-    sub     ecx, 16
-    mov     r8d, 12
-    mov     r9d, 0x002B5A44
-    call    ui_draw_fill_rect
-    pop     rdx
-    push    rdx
-    mov     esi, 12
-    add     edx, 2
-    lea     rcx, [rip + lbl_arrow]
-    mov     r8d, 0x00E0F8D0
-    xor     r9d, r9d
-    call    ui_draw_text
-    pop     rdx
-    mov     r8d, 0x00FFFFFF
-    jmp     .br_draw_name
-.br_unsel:
-    mov     r8d, 0x00B8CFC4
-.br_draw_name:
-    pop     rax
-    push    rax
-    mov     esi, 24
-    add     edx, 2
-    call    ui_romlist_get_name    # returns rax = name ptr
-    mov     rcx, rax
-    mov     r9d, [rdi + UI_WIN_W]
-    sub     r9d, 36
-    mov     eax, r9d
-    push    rdx
-    xor     edx, edx
-    mov     r10d, 6
-    div     r10d
-    mov     r9d, eax               # max chars
-    pop     rdx
-    call    ui_draw_text
-    pop     rax
-    inc     ebx
-    jmp     .br_row
-.br_done:
-    pop     r14
-    pop     r13
-    pop     r12
-    pop     rbx
-    ret
-
-# ------------------------------------------------------------------------------
-# ui_draw_pause_menu(state [rdi])
-# Draws centered pause panel over current scaled Game Boy frame.
-# ------------------------------------------------------------------------------
-ui_draw_pause_menu:
-    push    rbx
-    push    r12
-    push    r13
-    push    r14
-    mov     r12d, [rdi + UI_WIN_W]
-    mov     r13d, [rdi + UI_WIN_H]
-    mov     eax, r12d
-    sub     eax, 210
-    shr     eax, 1
-    mov     ebx, eax               # panel x
-    mov     eax, r13d
-    sub     eax, 138
-    shr     eax, 1
-    mov     r14d, eax              # panel y
-
-    # Outer border
-    lea     esi, [ebx - 2]
-    lea     edx, [r14d - 2]
-    mov     ecx, 214
-    mov     r8d, 142
-    mov     r9d, 0x0088C070
-    call    ui_draw_fill_rect
-    # Panel body
-    mov     esi, ebx
-    mov     edx, r14d
-    mov     ecx, 210
-    mov     r8d, 138
-    mov     r9d, 0x00142020
-    call    ui_draw_fill_rect
-    # Title bar
-    mov     esi, ebx
-    mov     edx, r14d
-    mov     ecx, 210
-    mov     r8d, 22
-    mov     r9d, 0x0024463C
-    call    ui_draw_fill_rect
-    lea     esi, [ebx + 86]
-    lea     edx, [r14d + 7]
-    lea     rcx, [rip + lbl_pause_title]
-    mov     r8d, 0x00E0F8D0
-    xor     r9d, r9d
-    call    ui_draw_text
-
-    # 6 menu items
-    xor     r10d, r10d
-.pm_loop:
-    cmp     r10d, UI_PAUSE_ITEMS
-    jae     .pm_done
-    push    r10
-    mov     eax, r10d
-    imul    eax, 17
-    lea     edx, [r14d + 28 + eax]
-    cmp     r10d, [rdi + UI_PAUSE_SEL]
-    jne     .pm_unsel
-    push    rdx
-    lea     esi, [ebx + 8]
-    sub     edx, 2
-    mov     ecx, 194
-    mov     r8d, 13
-    mov     r9d, 0x002B5A44
-    call    ui_draw_fill_rect
-    pop     rdx
-    push    rdx
-    lea     esi, [ebx + 12]
-    lea     rcx, [rip + lbl_arrow]
-    mov     r8d, 0x00E0F8D0
-    xor     r9d, r9d
-    call    ui_draw_text
-    pop     rdx
-    mov     r8d, 0x00FFFFFF
-    jmp     .pm_text
-.pm_unsel:
-    mov     r8d, 0x00B8CFC4
-.pm_text:
-    pop     r10
-    push    r10
-    lea     esi, [ebx + 24]
-    cmp     r10d, 0
-    jne     1f
-    lea     rcx, [rip + lbl_p_resume]
-    xor     r9d, r9d
-    call    ui_draw_text
-    jmp     .pm_next
-1:  cmp     r10d, 1
-    jne     2f
-    lea     rcx, [rip + lbl_p_reset]
-    xor     r9d, r9d
-    call    ui_draw_text
-    jmp     .pm_next
-2:  cmp     r10d, 2
-    jne     3f
-    push    rdx
-    push    r8
-    lea     rcx, [rip + lbl_p_pal]
-    xor     r9d, r9d
-    call    ui_draw_text
-    pop     r8
-    pop     rdx
-    mov     eax, [rdi + UI_PALETTE]
-    and     eax, 3
-    lea     rcx, [rip + ui_palette_names]
-    mov     rcx, [rcx + rax * 8]
-    lea     esi, [ebx + 80]
-    xor     r9d, r9d
-    call    ui_draw_text
-    jmp     .pm_next
-3:  cmp     r10d, 3
-    jne     4f
-    push    rdx
-    push    r8
-    lea     rcx, [rip + lbl_p_scale]
-    xor     r9d, r9d
-    call    ui_draw_text
-    pop     r8
-    pop     rdx
-    push    rdx
-    push    r8
-    mov     eax, [rdi + UI_SCALE]
-    call    fmt_u32
-    mov     rcx, rax
-    pop     r8
-    pop     rdx
-    lea     esi, [ebx + 68]
-    push    rdx
-    push    r8
-    xor     r9d, r9d
-    call    ui_draw_text
-    pop     r8
-    pop     rdx
-    lea     esi, [ebx + 76]
-    lea     rcx, [rip + lbl_x_char]
-    xor     r9d, r9d
-    call    ui_draw_text
-    jmp     .pm_next
-4:  cmp     r10d, 4
-    jne     5f
-    push    rdx
-    push    r8
-    lea     rcx, [rip + lbl_p_mute]
-    xor     r9d, r9d
-    call    ui_draw_text
-    pop     r8
-    pop     rdx
-    lea     rcx, [rip + lbl_on]
-    cmp     dword ptr [rdi + UI_MUTED], 0
-    je      41f
-    lea     rcx, [rip + lbl_muted]
-41: lea     esi, [ebx + 68]
-    xor     r9d, r9d
-    call    ui_draw_text
-    jmp     .pm_next
-5:  lea     rcx, [rip + lbl_p_quit]
-    xor     r9d, r9d
-    call    ui_draw_text
-.pm_next:
-    pop     r10
-    inc     r10d
-    jmp     .pm_loop
-.pm_done:
-    pop     r14
-    pop     r13
     pop     r12
     pop     rbx
     ret

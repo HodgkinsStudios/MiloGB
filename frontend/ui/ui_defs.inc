@@ -11,7 +11,6 @@
 .equ SYS_CONNECT,          42
 .equ SYS_FCNTL,            72
 .equ SYS_MKDIR,            83
-.equ SYS_GETDENTS64,       217
 .equ SYS_CLOCK_GETTIME,    228
 .equ SYS_CLOCK_NANOSLEEP,  230
 
@@ -43,6 +42,9 @@
 .equ VTIME,                5
 
 # OSS /dev/dsp ioctls
+.equ SNDCTL_DSP_RESET,     0x00005000
+.equ SNDCTL_DSP_SETFRAGMENT,0xC004500A
+.equ SNDCTL_DSP_GETODELAY,  0x80045017
 .equ SNDCTL_DSP_SETFMT,    0xC0045005
 .equ SNDCTL_DSP_CHANNELS,  0xC0045006
 .equ SNDCTL_DSP_SPEED,     0xC0045002
@@ -50,6 +52,17 @@
 
 # Frame pacing: 4194304 / 70224 = 59.7275 Hz -> 16,742,706 ns
 .equ FRAME_PERIOD_NS,      16742706
+.equ TRANS_IDLE,            0
+.equ TRANS_NORMAL,          1
+.equ TRANS_FAST,            2
+.equ TRANS_REVERSE,         3
+.equ TRANS_HALF,            4
+.equ TRANS_QUARTER,         5
+.equ INPUT_BIND_COUNT,      12
+.equ HOT_REWIND,            1
+.equ HOT_FAST,              2
+.equ HOT_SAVE,              4
+.equ HOT_LOAD,              8
 
 # ------------------------------------------------------------------------------
 # UI Modes & Desktop Chrome
@@ -57,7 +70,7 @@
 .equ UI_MODE_WELCOME,      0
 .equ UI_MODE_PLAYING,      1
 .equ UI_MODE_PAUSE,        2
-.equ UI_MODE_BROWSER,      3
+.equ UI_MODE_PATH_ENTRY,      3
 .equ UI_MODE_SHORTCUTS,    4
 .equ UI_MODE_ABOUT,        5
 .equ UI_MODE_INPUT_CFG,    6
@@ -67,27 +80,28 @@
 .equ UI_BACKEND_TTY,       2
 
 .equ UI_MAX_SCALE,         4
-.equ UI_MENU_BAR_H,        28
-.equ UI_STATUS_H,          24
+.equ UI_FULLSCREEN_SCALE,  8
+.equ UI_MENU_BAR_H,        32
+.equ UI_STATUS_H,          28
 .equ UI_BASE_W,            640
-.equ UI_BASE_H,            480
-.equ UI_FB_MAX_W,          640
-.equ UI_FB_MAX_H,          640
-.equ UI_FB_MAX_BYTES,      (UI_FB_MAX_W * UI_FB_MAX_H * 4)   # 1,638,400
+.equ UI_BASE_H,            512
+.equ UI_FB_MAX_W,          1920
+.equ UI_FB_MAX_H,          1200
+.equ UI_FB_MAX_BYTES,      (UI_FB_MAX_W * UI_FB_MAX_H * 4)   # 9,216,000
 
 # Top Menu Bar Button Geometry (5 menus: File, Config, Emulation, View, Help)
 .equ M0_X,                 6
-.equ M0_W,                 40    # File
-.equ M1_X,                 48
-.equ M1_W,                 52    # Config
-.equ M2_X,                 102
-.equ M2_W,                 72    # Emulation
-.equ M3_X,                 176
-.equ M3_W,                 42    # View
-.equ M4_X,                 220
-.equ M4_W,                 42    # Help
-.equ DD_ITEM_H,            22
-.equ DD_W,                 216
+.equ M0_W,                 48    # File
+.equ M1_X,                 56
+.equ M1_W,                 64    # Config
+.equ M2_X,                 122
+.equ M2_W,                 90    # Emulation
+.equ M3_X,                 214
+.equ M3_W,                 50    # View
+.equ M4_X,                 266
+.equ M4_W,                 50    # Help
+.equ DD_ITEM_H,            26
+.equ DD_W,                 248
 .equ SUB_W,                140
 
 # Welcome Screen "Open ROM..." Button Geometry
@@ -96,8 +110,7 @@
 .equ WBTN_W,               164
 .equ WBTN_H,               36
 
-# ROM Browser limits
-.equ UI_MAX_ROMS,          512
+# Current cartridge display name length
 .equ UI_ROM_NAME_LEN,      128
 
 # ------------------------------------------------------------------------------
@@ -183,11 +196,6 @@
 .equ UI_MUTED,             0x0028  # 0/1
 .equ UI_RUNNING,           0x002C  # 1 while main loop runs
 .equ UI_JOYPAD,            0x0030  # uint8 active-low mask
-.equ UI_PAUSE_SEL,         0x0034  # scratch
-.equ UI_PAUSE_ITEMS,       6
-.equ UI_ROM_COUNT,         0x0038  # number of ROMs in list
-.equ UI_ROM_SEL,           0x003C  # selected ROM index
-.equ UI_ROM_SCROLL,        0x0040  # top visible ROM index
 .equ UI_FPS,               0x0044  # measured FPS
 .equ UI_FRAME_CNT,         0x0048  # frames since last FPS tick
 .equ UI_FPS_START_NS,      0x0050  # uint64 monotonic ns
@@ -211,7 +219,6 @@
 .equ UI_TTY_ORIG_TERMIOS,  0x00A4  # 60 bytes saved termios
 .equ UI_WIN_W,             0x00E4  # uint32 active backbuffer width
 .equ UI_WIN_H,             0x00E8  # uint32 active backbuffer height
-.equ UI_DIR_PATH,          0x0100  # 256 bytes base directory path
 .equ UI_CUR_ROM_NAME,      0x0200  # 128 bytes current ROM display name
 .equ UI_PATH_BUF,          0x0280  # 512 bytes scratch full path buffer
 .equ UI_DISPLAY_ENV,       0x0480  # 64 bytes DISPLAY value
@@ -255,4 +262,31 @@
 .equ UI_PAD_JOYPAD,        0x07F4  # uint8 active-low gamepad mask
 .equ UI_KBD_JOYPAD,        0x07F5  # uint8 active-low keyboard mask
 .equ UI_DATA_DIR,          0x0800  # 256 bytes "$HOME/.local/share/HodgkinsStudios/MiloGB"
-.equ UI_STATE_SIZE,        0x0900
+.equ UI_KBD_HOT,           0x0900  # keyboard held hotkey bits
+.equ UI_PAD_HOT,           0x0901  # gamepad held hotkey bits
+.equ UI_RW_HELD,           0x0902
+.equ UI_TRANSPORT,         0x0903  # actual selected transport mode
+.equ UI_AUDIO_STALL,       0x0904  # automatic pause does not discard queued audio
+.equ UI_FRAME_PERIOD,      0x0908  # current deadline increment ns
+.equ UI_PACE_CHANGED,      0x0910
+.equ UI_PAD_ACTIONS,       0x0914
+.equ UI_LAST_RELEASE_CODE,0x0918
+.equ UI_LAST_RELEASE_TIME,0x091C
+.equ UI_REPEAT_KEY,        0x0920
+.equ UI_MON_W,             0x0924
+.equ UI_MON_H,             0x0928
+.equ UI_SCALE_EXPLICIT,    0x092C
+.equ UI_ENV_PTR,           0x0930
+.equ UI_PATH_LEN,          0x0938
+.equ UI_DRAW_VIEWPORT,     0x0940
+.equ UI_VP_X,              0x0944
+.equ UI_VP_Y,              0x0948
+.equ UI_VP_W,              0x094C
+.equ UI_VP_H,              0x0950
+.equ UI_XCACHE_VALID,      0x0954
+.equ UI_XCACHE_THEME,      0x0955
+.equ UI_XCACHE_STATUS,     0x0956
+.equ UI_XCACHE_RECT,       0x0958
+.equ UI_XCACHE_DIMENSIONS, 0x0968
+.equ UI_EXIT_CODE,         0x0970
+.equ UI_STATE_SIZE,        0x0978

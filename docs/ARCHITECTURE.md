@@ -1,6 +1,6 @@
 # Architecture
 
-MiloGB consists of one assembly core linked into two assembly frontends for the Linux x86-64 System V ABI. The [public header](../include/milogb.h) is provided for C and C++ consumers; the emulator itself does not require a C runtime. An optional shared developer library exposes the same core ABI; neither production executable loads it.
+MiloGB consists of one assembly core and two assembly frontends linked into a single executable for the Linux x86-64 System V ABI. The [public header](../include/milogb.h) is provided for C and C++ consumers; the emulator itself does not require a C runtime. An optional shared developer library exposes the same core ABI; the production executable never loads it.
 
 | Component | Responsibility |
 | --- | --- |
@@ -20,6 +20,12 @@ Create an emulator with `milogb_create`, then call `milogb_load_rom` with a call
 
 ## Clock and desktop transport
 
-The CPU advances timer, PPU and APU on each master T-cycle in the original order. Specialized one-dot entry points eliminate generic loop setup without batching or skipping guest work. The rasterizer expands each 160-pixel line once and copies the vertical repetitions; X11 sends each existing image request using two scatter/gather vectors. At normal speed the desktop runs one guest frame per presentation and paces against an absolute monotonic deadline. The FPS counter measures completed guest frames, not UI redraws.
+The CPU advances timer, PPU and APU on each master T-cycle in the original order. Specialized one-dot entry points eliminate generic loop setup without batching or skipping guest work. The rasterizer expands each 160-pixel line once and copies the vertical repetitions; X11 sends each existing image request using two scatter/gather vectors. At normal speed the desktop runs one guest frame per presentation against an absolute monotonic deadline. Fast-forward requests twice that cadence without skipping a guest frame or image; reverse consumes one recorded transition per normal-rate presentation. The FPS counter measures completed guest frames, not UI redraws.
 
-Live OSS audio converts the guest sample clock (4,194,304 / 95 Hz) to the rate actually accepted by the device. A bounded queue retries short writes; persistent backpressure pauses guest execution before the next frame rather than silently dropping audio. The emulated APU and raw PCM export remain unchanged.
+Live OSS audio converts the guest sample clock (4,194,304 / 95 Hz) to the rate actually accepted by the device. A bounded ring queue retries short writes; persistent backpressure pauses guest execution before the next frame rather than silently dropping audio. Live sound follows the chosen transport rate; backwards playback reverses the actual PCM words at each recorded transition. Explicit direction/speed/load/reset changes retire queued host audio, avoiding interpolation across discontinuities. The OSS driver delay estimate, where available, differs from physical speaker playback. The emulated APU and raw PCM export remain unchanged.
+
+## Transport and host state
+
+The 600-entry anonymous RAM history stores each exact pre-frame core snapshot with the corresponding generated PCM. A reverse transition pops and restores that state, then reverses the PCM words; resuming forward branches from the restored state. The history is not written to disk. ROM mounting is transactional and only successful replacement, reset or load invalidates the timeline. Five legacy save slots retain the raw 81,920-byte format and use atomic writes. Raw legacy files still have no ROM hash; same-cartridge use is required.
+
+The 104-byte MGBCFG2 input file adds transport bindings after the eight existing guest controls in each device map. The 72-byte MGBCFG1 format remains readable and migrates only on an explicit Save. The desktop uses native chooser processes when available and otherwise presents a single ephemeral manual file path field; no directory scanning, collection, index or recent-path persistence. Neither chooser is linked or required.

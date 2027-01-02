@@ -299,7 +299,7 @@ ui_tty_poll_events:
     mov     r12, rdi
     xor     r13d, r13d
     # Release momentary terminal keys each frame
-    mov     byte ptr [r12 + UI_JOYPAD], 0xFF
+    mov     byte ptr [r12 + UI_KBD_JOYPAD], 0xFF
 
     cmp     byte ptr [r12 + UI_TTY_ACTIVE], 0
     je      .te_done
@@ -320,7 +320,18 @@ ui_tty_poll_events:
     jge     .te_done
     movzx   eax, byte ptr [rsi + rcx]
     inc     rcx
-
+    cmp     dword ptr [r12+UI_MODE],UI_MODE_PATH_ENTRY
+    jne     .terminal_controls
+    push    rcx
+    push    rsi
+    mov     rdi,r12
+    mov     esi,eax
+    call    ui_path_char
+    or      r13d,eax
+    pop     rsi
+    pop     rcx
+    jmp     .te_loop
+.terminal_controls:
     cmp     eax, 0x1B               # ESC or arrow sequence
     jne     .te_char
     cmp     rcx, rbx
@@ -351,7 +362,7 @@ ui_tty_poll_events:
     movzx   edx, byte ptr [rsi + rcx]
     inc     rcx
     cmp     edx, 'P'                # F1
-    je      .te_menu
+    je      .te_open
     jmp     .te_loop
 
 .te_char:
@@ -360,7 +371,17 @@ ui_tty_poll_events:
     cmp     eax, 'Z'
     ja      1f
     add     eax, 32
-1:  cmp     eax, 'q'
+1:  cmp     eax,'b'
+    je      .te_rw
+    cmp     eax,'t'
+    je      .te_ff
+    cmp     eax,'['
+    je      .te_save
+    cmp     eax,']'
+    je      .te_load
+    cmp     eax,'o'
+    je      .te_open
+    cmp     eax, 'q'
     je      .te_quit
     cmp     eax, 'p'
     je      .te_menu
@@ -390,34 +411,49 @@ ui_tty_poll_events:
     je      .te_right
     jmp     .te_loop
 
+ .te_rw:
+    xor byte ptr [r12+UI_KBD_HOT],HOT_REWIND
+    jmp .te_loop
+.te_ff:
+    xor byte ptr [r12+UI_KBD_HOT],HOT_FAST
+    jmp .te_loop
+.te_save:
+    or r13d,UI_ACT_SAVE
+    jmp .te_loop
+.te_load:
+    or r13d,UI_ACT_LOAD
+    jmp .te_loop
+.te_open:
+    or r13d,UI_ACT_OPEN_ROM
+    jmp .te_loop
 .te_up:
     or      r13d, UI_ACT_UP
-    and     byte ptr [r12 + UI_JOYPAD], ~JOY_UP
+    and     byte ptr [r12 + UI_KBD_JOYPAD], ~JOY_UP
     jmp     .te_loop
 .te_down:
     or      r13d, UI_ACT_DOWN
-    and     byte ptr [r12 + UI_JOYPAD], ~JOY_DOWN
+    and     byte ptr [r12 + UI_KBD_JOYPAD], ~JOY_DOWN
     jmp     .te_loop
 .te_left:
     or      r13d, UI_ACT_LEFT
-    and     byte ptr [r12 + UI_JOYPAD], ~JOY_LEFT
+    and     byte ptr [r12 + UI_KBD_JOYPAD], ~JOY_LEFT
     jmp     .te_loop
 .te_right:
     or      r13d, UI_ACT_RIGHT
-    and     byte ptr [r12 + UI_JOYPAD], ~JOY_RIGHT
+    and     byte ptr [r12 + UI_KBD_JOYPAD], ~JOY_RIGHT
     jmp     .te_loop
 .te_a:
-    and     byte ptr [r12 + UI_JOYPAD], ~JOY_A
+    and     byte ptr [r12 + UI_KBD_JOYPAD], ~JOY_A
     jmp     .te_loop
 .te_b:
-    and     byte ptr [r12 + UI_JOYPAD], ~JOY_B
+    and     byte ptr [r12 + UI_KBD_JOYPAD], ~JOY_B
     jmp     .te_loop
 .te_sel:
-    and     byte ptr [r12 + UI_JOYPAD], ~JOY_SELECT
+    and     byte ptr [r12 + UI_KBD_JOYPAD], ~JOY_SELECT
     jmp     .te_loop
 .te_enter:
     or      r13d, UI_ACT_CONFIRM
-    and     byte ptr [r12 + UI_JOYPAD], ~JOY_START
+    and     byte ptr [r12 + UI_KBD_JOYPAD], ~JOY_START
     jmp     .te_loop
 .te_menu:
     or      r13d, UI_ACT_MENU

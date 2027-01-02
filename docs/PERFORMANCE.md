@@ -1,4 +1,52 @@
-# Performance and regression qualification — 0.1.1
+# Performance and regression qualification — 0.1.2
+
+## Final single-file workflow qualification
+
+The final prerelease has no built-in ROM library, directory scan, sorting, collection, recent-file index or ROM-directory persistence. A desktop Open ROM action uses the native chooser when available; otherwise a simple editable file path is shown. The old directory argument mode and browser symbols are removed entirely. Existing user folders are not modified.
+
+The final source repeated the full 2,678-image, 142-indexed-record and eight paired cartridge gates with exact original outcomes. Actual X11 manual-path input accepted a mixed-case relative cartridge, continued the same exact guest sequence through invalid input and Cancel, then loaded an absolute Downloads path containing spaces and mixed-case extension as a fresh guest. The native process chooser protocol continued the matching exact guest timeline through cancellation and error and mounted a relative mixed-case file afterward. Actual ANSI terminal path entry and ordinary quicksave/transport routes also passed; a directory positional argument is rejected.
+
+The final no-collection desktop repeated the 142-frame held reverse/fast-forward route, yielding 104,765 original guest samples and 89,876 independently matched converted sink samples. A separate 120-frame actual X11 comparison retained exact composed pixels and the same 157,352,640 → 119,214,568 wire-byte result. Shared-host stalls were handled without partial-request success reporting; physical screen/OSS hardware remains unverified.
+
+## Baseline and unchanged guest model
+
+The exact v0.1.1 reference was published main revision `9d74838539b4c2518167936e67acc7d2cef5bca7`, tree `e666e447064e7710e2361245ccb4529ddab4fbc7`. The core implementation is unchanged except its version string. The historical startup and diagnostic ledgers have not been reclassified.
+
+| Gate | Verified result |
+| --- | --- |
+| Broad available diagnostic images | All 2,678 unique identities, 12 genuine frames each, exact state/clock/framebuffer/raw PCM records vs v0.1.1 |
+| Indexed diagnostic records | All 142 identical: 139 under the distributed runner, three exclusions; historical stricter 128/11/3 retained |
+| Representative core comparisons | Eight workloads, exact same-input state/clock/PCM, including authored MBC5 ROM and RAM bank exercise |
+| Automated assembly history test | 610 forward transitions and 600 reverse transitions, exact state and reverse PCM |
+| Extended history testing | Three fixtures, each 630 exact forward, 600 reverse, 50 different-input branched transitions; wrap, oldest, clear and shutdown pass |
+| Five state slots | Original 81,920-byte format and exact state roundtrip, trailing-byte rejection before mutation |
+| Actual native keyboard/controller | Four independently remapped actions persisted; held reverse/FF and save/load work through the desktop, legacy eight-key configuration retained |
+| Actual native chooser protocol | Absolute mixed-case path, cancel, invalid path preserving the guest, relative mixed-case path; Downloads default; single manual path fallback |
+| Viewport / renderer | 60 exact actual guest images per integer scale 1–4; compact 640×512, resize 960×720 and fullscreen 1280×900 with 5× centered guest pixels; all common guest pixels exact |
+
+The broad archive test verifies bounded before/after equivalence, not a new universal diagnostic PASS count. The existing documented diagnostic workaround was not changed. The authorized commercial ROM files are not distributed.
+
+## Live transport
+
+The actual X11 desktop executed a frame-changing original DMG test cartridge. The held-control route restored 12 genuine historical states, executed 40 genuine fast-forward transitions, and compared every resulting viewport and every real submitted PCM sample to an independent core timeline/resampler. Normal and reverse use the nominal DMG rate; fast-forward presents one guest frame per iteration at a nominal 119.45 Hz. No guest frame is skipped. The speed converter intentionally follows the transport pitch and rate; it does not alter the guest APU.
+
+The software audio ring was tested under forced nonblocking backpressure across five rates (32,000, 44,100, 44,151, 48,000 and 96,000 Hz) and all five active rates/directions. It produced 12,728,750 bytes exactly consumed by the independent sink with 514 bounded preflight stops, exact odd-byte wrap, discontinuity clearance and no silently lost sample bytes. An OSS driver delay query, when supported, estimates consumed bytes separately from submitted bytes. Neither this estimate nor a pipe read is physical speaker playback. The cloud environment has no physical OSS audio or gamepad device; the actual desktop protocol and joystick packet parser were exercised through inherited test-only endpoints. The production executable contains no test injection path.
+
+## Larger desktop and optimization
+
+The larger 640 × 512 canvas uses readable 7 × 10 glyphs and defaults to a 3× guest viewport when fitting the available display. The native X11 surface accepts actual window geometry and maximizes fitting integer fullscreen scale. A stable window can retain only proven-unchanged background areas: the complete guest viewport and live chrome are sent every presentation. Geometry, expose, modal, menu, theme or status layout changes force complete redraws.
+
+A 120-frame actual X11 comparison against the same build forced to transmit full frames produced **120/120 exact complete composed images**. Wire bytes fell from 157,352,640 to 119,214,568 (24.2% fewer), player-process CPU time from 4.55 to 4.05 ms/frame (11.1% less). The uncapped peer received 102.15 and 113.42 complete images/s respectively on that paired observation. This is a measured desktop transport saving, not a claim that all workloads or hosts gain equally.
+
+Measured live transport intervals were host-variable. One exact 142-transition held workflow had median normal 16.85 ms (p95 22.34, p99 128.06), reverse 16.33 ms (p95 18.47), and fast-forward 8.40 ms (p95 14.78, p99 17.76). Long shared-host stalls lowered the corresponding wall averages to about 50.0, 58.9 and 92.1 frames/s. The nominal deadlines are 16.74 ms at normal/reverse and 8.37 ms at fast-forward. The scheduler rebases after substantial stalls rather than dropping guest frames or forcing long bursts. A final independent source-build rerun produced 90 ordinary, 40 fast-forward and 12 reverse transitions; all 104,765 raw samples became 89,876 exact converted sink samples. Median intervals were 16.64/16.61/8.53 ms (normal/reverse/fast), with wall averages 56.66/59.25/100.62 frames/s. Physical locked refresh and speaker underruns remain unverified.
+
+## Build reproduction
+
+`make` produces the single standalone executable. `make test` builds the optional developer test library and an original test cartridge, verifies ELF independence, the core input ABI, four UI scales, data directories, and the exact bounded history regression. A separate clean source extraction rebuild is compared byte-for-byte to the packaged executable.
+
+---
+
+# Historical reference — 0.1.1
 
 ## Baseline and scope
 

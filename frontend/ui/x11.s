@@ -20,7 +20,7 @@
 
 .equ X11_CW_BACK_PIXEL,       0x00000002
 .equ X11_CW_EVENT_MASK,       0x00000800
-.equ X11_EVENT_MASK,          0x0002804F  # KeyPress|KeyRelease|ButtonPress|ButtonRelease|PointerMotion|Exposure|StructureNotify
+.equ X11_EVENT_MASK,          0x0022804F  # KeyPress|KeyRelease|ButtonPress|ButtonRelease|PointerMotion|Exposure|StructureNotify
 
 .equ X11_ATOM_STRING,         31
 .equ X11_ATOM_WM_NAME,        39
@@ -47,20 +47,25 @@ x11_net_wm_state:  .ascii "_NET_WM_STATE"
 x11_net_fs:        .ascii "_NET_WM_STATE_FULLSCREEN"
 .equ x11_net_fs_len, 24
 
-msg_x11_nodisp:    .ascii "milogb-ui: X11 DISPLAY not set or unsupported\n"
+msg_x11_nodisp:    .ascii "milogb: X11 DISPLAY not set or unsupported\n"
 .equ msg_x11_nodisp_len, (. - msg_x11_nodisp)
-msg_x11_conn:      .ascii "milogb-ui: X11 socket connect failed\n"
+msg_x11_conn:      .ascii "milogb: X11 socket connect failed\n"
 .equ msg_x11_conn_len, (. - msg_x11_conn)
-msg_x11_rej:       .ascii "milogb-ui: X11 setup rejected: "
+msg_x11_rej:       .ascii "milogb: X11 setup rejected: "
 .equ msg_x11_rej_len, (. - msg_x11_rej)
 msg_nl:            .ascii "\n"
+msg_x11_stall: .ascii "milogb: display connection stalled or disconnected\n"
+.equ msg_x11_stall_len, (. - msg_x11_stall)
 
 .bss
 .align 8
 x11_buf:           .space 65536
 x11_ev_buf:        .space 4096
+x11_ev_partial:    .long 0
 x11_sockaddr:      .space 110
 x11_pollfd:        .space 8
+.align 16
+x11_iov:           .space 257*16
 x11_disp_str:      .space 16
 x11_disp_len:      .long 0
 x11_xauth_buf:     .space 8192
@@ -115,8 +120,10 @@ x11_write_all:
     mov     word  ptr [rdi + 6], 0
     mov     eax, SYS_POLL
     mov     esi, 1
-    mov     edx, 100                # 100ms timeout
+    mov     edx, 2000               # bounded wait for a temporarily stalled display
     syscall
+    cmp     eax,-4
+    je      .wa_wait
     test    eax, eax
     jg      .wa_loop
     jmp     .wa_err
@@ -142,7 +149,7 @@ x11_write_image:
     push r13
     mov ebx, edi
     mov r12, rsi
-    mov r13d, 2
+    mov r13d, edx
 .vi_loop:
     mov eax, 20                    # writev
     mov edi, ebx
@@ -175,7 +182,7 @@ x11_write_image:
     mov dword ptr [rdi+4], POLLOUT
     mov eax, SYS_POLL
     mov esi, 1
-    mov edx, 1000
+    mov edx, 2000
     syscall
     cmp eax, -4
     je .vi_wait
@@ -725,6 +732,10 @@ ui_x11_init:
     add     r14, rcx
     add     r14, rdx                      # r14 -> SCREEN #0
 
+    movzx eax,word ptr [r14+20]
+    mov dword ptr [r12+UI_MON_W],eax
+    movzx eax,word ptr [r14+22]
+    mov dword ptr [r12+UI_MON_H],eax
     mov     eax, dword ptr [r14 + 0]      # root window
     mov     dword ptr [r12 + UI_X11_ROOT], eax
     mov     eax, dword ptr [r14 + 32]     # root visual
@@ -734,6 +745,24 @@ ui_x11_init:
 
     mov     dword ptr [r12 + UI_X11_FD], ebx
 
+    # Fit initial window to known monitor dimensions, reserving room
+    # for decorations whenever available. Unspecified setup sizes leave
+    # the requested desktop geometry unchanged.
+    mov eax,dword ptr [r12+UI_MON_W]
+    cmp eax,UI_BASE_W+32
+    jb 1f
+    sub eax,32
+    cmp dword ptr [r12+UI_WIN_W],eax
+    jbe 1f
+    mov dword ptr [r12+UI_WIN_W],eax
+1:  mov eax,dword ptr [r12+UI_MON_H]
+    cmp eax,UI_BASE_H+48
+    jb 2f
+    sub eax,48
+    cmp dword ptr [r12+UI_WIN_H],eax
+    jbe 2f
+    mov dword ptr [r12+UI_WIN_H],eax
+2:
     mov     r14d, dword ptr [r12 + UI_WIN_W]
     mov     r15d, dword ptr [r12 + UI_WIN_H]
     mov     dword ptr [r12 + UI_X11_WIN_W], r14d
@@ -960,109 +989,264 @@ ui_x11_resize:
 # ui_x11_present(state [rdi]) — chunked PutImage (32-bit ZPixmap)
 # ------------------------------------------------------------------------------
 ui_x11_present:
-    push    rbx
-    push    r12
-    push    r13
-    push    r14
-    push    r15
-    mov     r12, rdi
-    mov     ebx, dword ptr [r12 + UI_X11_FD]
-    test    ebx, ebx
-    js      .pr_done
-
-    mov     r13d, dword ptr [r12 + UI_WIN_W]
-    mov     r14d, dword ptr [r12 + UI_WIN_H]
-    mov     esi, r13d
-    mov     edx, r14d
-    call    ui_x11_resize
-
-    mov     eax, dword ptr [r12 + UI_X11_MAXREQ]
-    sub     eax, 64
-    mov     ecx, r13d
-    shl     ecx, 2
-    test    ecx, ecx
-    jz      .pr_done
-    xor     edx, edx
-    div     ecx
-    test    eax, eax
-    jnz     1f
-    mov     eax, 1
-1:  mov     r15d, eax
-
-    xor     r8d, r8d
-.pr_loop:
-    cmp     r8d, r14d
-    jge     .pr_done
-    mov     r9d, r14d
-    sub     r9d, r8d
-    cmp     r9d, r15d
-    jbe     2f
-    mov     r9d, r15d
-2:
-    mov     eax, r9d
-    imul    eax, r13d
-    shl     eax, 2
-    mov     r10d, eax
-    add     eax, 24
-    mov     r11d, eax
-    shr     eax, 2
-
-    lea     rdi, [rip + x11_buf]
-    mov     byte ptr [rdi + 0], X11_OP_PUT_IMAGE
-    mov     byte ptr [rdi + 1], 2
-    mov     word ptr [rdi + 2], ax
-    mov     eax, dword ptr [r12 + UI_X11_WID]
-    mov     dword ptr [rdi + 4], eax
-    mov     eax, dword ptr [r12 + UI_X11_GC]
-    mov     dword ptr [rdi + 8], eax
-    mov     word ptr [rdi + 12], r13w
-    mov     word ptr [rdi + 14], r9w
-    mov     word ptr [rdi + 16], 0
-    mov     word ptr [rdi + 18], r8w
-    mov     byte ptr [rdi + 20], 0
-    movzx   eax, byte ptr [r12 + UI_X11_DEPTH]
-    mov     byte ptr [rdi + 21], al
-    mov     word ptr [rdi + 22], 0
-
-    # Send header and framebuffer rows directly (two iovecs). The
-    # synchronous write completes before the caller can reuse the pixels.
-    push    r8
-    push    r9
-    sub     rsp, 32
-    lea     rax, [rip + x11_buf]
-    mov     [rsp], rax
-    mov     qword ptr [rsp+8], 24
-    mov     eax, r8d
-    imul    eax, r13d
-    lea     rsi, [rip + ui_backbuf]
-    lea     rsi, [rsi + rax*4]
-    mov     [rsp+16], rsi
-    mov     [rsp+24], r10
-    mov     rsi, rsp
-    mov     edi, ebx
-    call    x11_write_image
-    add     rsp, 32
-    pop     r9
-    pop     r8
-    test    eax, eax
-    jz      .pr_advance
-    # An incomplete protocol request cannot safely be followed by another.
-    mov     dword ptr [r12 + UI_RUNNING], 0
-    jmp     .pr_done
-.pr_advance:
-    add     r8d, r9d
-    jmp     .pr_loop
-
+    push rbx
+    push r12
+    mov r12,rdi
+    cmp dword ptr [r12+UI_X11_FD],0
+    jl .pr_done
+    cmp byte ptr [r12+UI_FULLSCREEN],0
+    jne .cache_check
+    mov esi,dword ptr [r12+UI_WIN_W]
+    mov edx,dword ptr [r12+UI_WIN_H]
+    call ui_x11_resize
+.cache_check:
+    # Every actual guest frame sends its whole viewport. Static background
+    # can stay on the X server only across identical geometry/theme/chrome.
+    cmp byte ptr [r12+UI_DRAW_VIEWPORT],1
+    jne .full_invalidate
+    cmp dword ptr [r12+UI_MODE],UI_MODE_PLAYING
+    jne .full_invalidate
+    cmp dword ptr [r12+UI_OPEN_MENU],0
+    jge .full_invalidate
+    cmp byte ptr [r12+UI_XCACHE_VALID],1
+    jne .full_cache
+    mov al,byte ptr [r12+UI_THEME]
+    cmp al,byte ptr [r12+UI_XCACHE_THEME]
+    jne .full_cache
+    mov al,byte ptr [r12+UI_SHOW_STATUS]
+    cmp al,byte ptr [r12+UI_XCACHE_STATUS]
+    jne .full_cache
+    mov rax,qword ptr [r12+UI_WIN_W]
+    cmp rax,qword ptr [r12+UI_XCACHE_DIMENSIONS]
+    jne .full_cache
+    mov rax,qword ptr [r12+UI_VP_X]
+    cmp rax,qword ptr [r12+UI_XCACHE_RECT]
+    jne .full_cache
+    mov rax,qword ptr [r12+UI_VP_W]
+    cmp rax,qword ptr [r12+UI_XCACHE_RECT+8]
+    jne .full_cache
+    xor esi,esi
+    xor edx,edx
+    mov ecx,dword ptr [r12+UI_WIN_W]
+    mov r8d,UI_MENU_BAR_H
+    mov rdi,r12
+    call x11_send_region
+    test eax,eax
+    jnz .pr_fail
+    # Entire guest interior including outline, clipped to actual buffer.
+    mov esi,dword ptr [r12+UI_VP_X]
+    mov edx,dword ptr [r12+UI_VP_Y]
+    mov ecx,dword ptr [r12+UI_VP_W]
+    mov r8d,dword ptr [r12+UI_VP_H]
+    test esi,esi
+    jz 1f
+    dec esi
+    inc ecx
+1:  test edx,edx
+    jz 2f
+    dec edx
+    inc r8d
+2:  mov eax,dword ptr [r12+UI_WIN_W]
+    sub eax,esi
+    cmp ecx,eax
+    jae 3f
+    inc ecx
+3:  mov eax,dword ptr [r12+UI_WIN_H]
+    sub eax,edx
+    cmp r8d,eax
+    jae 4f
+    inc r8d
+4:  mov rdi,r12
+    call x11_send_region
+    test eax,eax
+    jnz .pr_fail
+    cmp byte ptr [r12+UI_SHOW_STATUS],0
+    je .pr_marker
+    xor esi,esi
+    mov edx,dword ptr [r12+UI_WIN_H]
+    sub edx,UI_STATUS_H
+    mov ecx,dword ptr [r12+UI_WIN_W]
+    mov r8d,UI_STATUS_H
+    mov rdi,r12
+    call x11_send_region
+    test eax,eax
+    jnz .pr_fail
+    jmp .pr_marker
+.full_invalidate:
+    mov byte ptr [r12+UI_XCACHE_VALID],0
+    jmp .full_image
+.full_cache:
+    mov byte ptr [r12+UI_XCACHE_VALID],1
+    mov al,byte ptr [r12+UI_THEME]
+    mov byte ptr [r12+UI_XCACHE_THEME],al
+    mov al,byte ptr [r12+UI_SHOW_STATUS]
+    mov byte ptr [r12+UI_XCACHE_STATUS],al
+    mov rax,qword ptr [r12+UI_WIN_W]
+    mov qword ptr [r12+UI_XCACHE_DIMENSIONS],rax
+    mov rax,qword ptr [r12+UI_VP_X]
+    mov qword ptr [r12+UI_XCACHE_RECT],rax
+    mov rax,qword ptr [r12+UI_VP_W]
+    mov qword ptr [r12+UI_XCACHE_RECT+8],rax
+.full_image:
+    mov rdi,r12
+    xor esi,esi
+    xor edx,edx
+    mov ecx,dword ptr [r12+UI_WIN_W]
+    mov r8d,dword ptr [r12+UI_WIN_H]
+    call x11_send_region
+    test eax,eax
+    jnz .pr_fail
+.pr_marker:
+    # NoOperation marks the completed image-update request sequence; it
+    # does not synchronize the server or claim physical display timing.
+    mov dword ptr [rip+x11_buf],0x0001007f
+    mov edi,dword ptr [r12+UI_X11_FD]
+    lea rsi,[rip+x11_buf]
+    mov edx,4
+    call x11_write_all
+    test eax,eax
+    jz .pr_done
+.pr_fail:
+    mov dword ptr [r12+UI_EXIT_CODE],1
+    mov dword ptr [r12+UI_RUNNING],0
+    lea rsi,[rip+msg_x11_stall]
+    mov edx,msg_x11_stall_len
+    call x11_stderr
 .pr_done:
-    pop     r15
-    pop     r14
-    pop     r13
-    pop     r12
-    pop     rbx
+    pop r12
+    pop rbx
     ret
 
-# ------------------------------------------------------------------------------
-# ui_x11_poll_events(state [rdi]) -> eax = UI_ACT_* bitmask
+# Rectangle transmission: two vectors for full-width strips, one vector
+# per row for narrow strips. Requests remain bounded by server max length.
+x11_send_region:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    push rbp
+    sub rsp,32
+    mov r12,rdi
+    mov dword ptr [rsp],esi
+    mov dword ptr [rsp+4],edx
+    mov r13d,ecx
+    mov r14d,r8d
+    mov dword ptr [rsp+8],0
+    mov ebx,dword ptr [r12+UI_X11_FD]
+    test r13d,r13d
+    jz .sr_ok
+    test r14d,r14d
+    jz .sr_ok
+    mov eax,dword ptr [r12+UI_X11_MAXREQ]
+    sub eax,64
+    mov ecx,r13d
+    shl ecx,2
+    xor edx,edx
+    div ecx
+    test eax,eax
+    jnz 1f
+    mov eax,1
+1:  cmp eax,256
+    jbe 2f
+    mov eax,256
+2:  mov r15d,eax
+.sr_loop:
+    mov eax,dword ptr [rsp+8]
+    cmp eax,r14d
+    jae .sr_ok
+    mov ebp,r14d
+    sub ebp,eax
+    cmp ebp,r15d
+    cmova ebp,r15d
+    mov eax,ebp
+    imul eax,r13d
+    shl eax,2
+    mov dword ptr [rsp+12],eax
+    add eax,24
+    shr eax,2
+    lea rdi,[rip+x11_buf]
+    mov byte ptr [rdi],X11_OP_PUT_IMAGE
+    mov byte ptr [rdi+1],2
+    mov word ptr [rdi+2],ax
+    mov eax,dword ptr [r12+UI_X11_WID]
+    mov dword ptr [rdi+4],eax
+    mov eax,dword ptr [r12+UI_X11_GC]
+    mov dword ptr [rdi+8],eax
+    mov word ptr [rdi+12],r13w
+    mov word ptr [rdi+14],bp
+    mov eax,dword ptr [r12+UI_X11_WIN_W]
+    sub eax,dword ptr [r12+UI_WIN_W]
+    jns 3f
+    xor eax,eax
+3:  shr eax,1
+    add eax,dword ptr [rsp]
+    mov word ptr [rdi+16],ax
+    mov eax,dword ptr [r12+UI_X11_WIN_H]
+    sub eax,dword ptr [r12+UI_WIN_H]
+    jns 4f
+    xor eax,eax
+4:  shr eax,1
+    add eax,dword ptr [rsp+4]
+    add eax,dword ptr [rsp+8]
+    mov word ptr [rdi+18],ax
+    mov byte ptr [rdi+20],0
+    mov al,byte ptr [r12+UI_X11_DEPTH]
+    mov byte ptr [rdi+21],al
+    mov word ptr [rdi+22],0
+    lea rsi,[rip+x11_iov]
+    mov [rsi],rdi
+    mov qword ptr [rsi+8],24
+    mov eax,dword ptr [rsp+4]
+    add eax,dword ptr [rsp+8]
+    imul eax,dword ptr [r12+UI_WIN_W]
+    add eax,dword ptr [rsp]
+    lea rdi,[rip+ui_backbuf]
+    lea rdi,[rdi+rax*4]
+    cmp r13d,dword ptr [r12+UI_WIN_W]
+    jne .sr_narrow
+    mov [rsi+16],rdi
+    mov eax,dword ptr [rsp+12]
+    mov [rsi+24],rax
+    mov edx,2
+    jmp .sr_write
+.sr_narrow:
+    mov eax,r13d
+    shl eax,2
+    mov r8d,dword ptr [r12+UI_WIN_W]
+    shl r8d,2
+    lea r9,[rsi+16]
+    mov ecx,ebp
+.sr_vec:
+    mov [r9],rdi
+    mov [r9+8],rax
+    add r9,16
+    add rdi,r8
+    dec ecx
+    jnz .sr_vec
+    lea edx,[ebp+1]
+.sr_write:
+    mov edi,ebx
+    call x11_write_image
+    test eax,eax
+    jnz .sr_fail
+    add dword ptr [rsp+8],ebp
+    jmp .sr_loop
+.sr_ok:
+    xor eax,eax
+    jmp .sr_ret
+.sr_fail:
+    mov eax,-1
+.sr_ret:
+    add rsp,32
+    pop rbp
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
 # ------------------------------------------------------------------------------
 ui_x11_poll_events:
     push    rbx
@@ -1076,16 +1260,26 @@ ui_x11_poll_events:
     test    ebx, ebx
     js      .pe_done
 
-.pe_read:
-    mov     eax, SYS_READ
-    mov     edi, ebx
-    lea     rsi, [rip + x11_ev_buf]
-    mov     edx, 32
+ .pe_read:
+    mov eax,SYS_READ
+    mov edi,ebx
+    lea rsi,[rip+x11_ev_buf]
+    mov ecx,dword ptr [rip+x11_ev_partial]
+    add rsi,rcx
+    mov edx,32
+    sub edx,ecx
     syscall
-    cmp     rax, 32
-    jne     .pe_done
-
-    lea     rsi, [rip + x11_ev_buf]
+    cmp rax,-4
+    je .pe_read
+    cmp rax,-11
+    je .pe_done
+    test rax,rax
+    jle .pe_disconnect
+    add dword ptr [rip+x11_ev_partial],eax
+    cmp dword ptr [rip+x11_ev_partial],32
+    jb .pe_read
+    mov dword ptr [rip+x11_ev_partial],0
+    lea rsi,[rip+x11_ev_buf]
     movzx   eax, byte ptr [rsi]
     and     eax, 0x7F
 
@@ -1097,9 +1291,56 @@ ui_x11_poll_events:
     je      .ev_button
     cmp     eax, 6                  # MotionNotify
     je      .ev_motion
+    cmp     eax,10
+    je      .ev_focus_out
+    cmp     eax,12
+    je      .ev_expose
+    cmp     eax,22
+    je      .ev_configure
     cmp     eax, 33
     je      .ev_client
     jmp     .pe_read
+
+ .pe_disconnect:
+    mov dword ptr [r12+UI_EXIT_CODE],1
+    or r13d,UI_ACT_QUIT
+    jmp .pe_done
+.ev_focus_out:
+    mov byte ptr [r12+UI_KBD_JOYPAD],0xff
+    mov byte ptr [r12+UI_KBD_HOT],0
+    mov dword ptr [r12+UI_LAST_RELEASE_TIME],0
+    jmp .pe_read
+.ev_expose:
+    mov byte ptr [r12+UI_XCACHE_VALID],0
+    jmp .pe_read
+.ev_configure:
+    mov byte ptr [r12+UI_XCACHE_VALID],0
+    mov eax,dword ptr [rsi+8]
+    cmp eax,dword ptr [r12+UI_X11_WID]
+    jne .pe_read
+    movzx eax,word ptr [rsi+20]
+    movzx ecx,word ptr [rsi+22]
+    cmp eax,160
+    jb .pe_read
+    cmp ecx,144
+    jb .pe_read
+    mov dword ptr [r12+UI_X11_WIN_W],eax
+    mov dword ptr [r12+UI_X11_WIN_H],ecx
+    cmp eax,UI_BASE_W
+    jae 1f
+    mov eax,UI_BASE_W
+1:  cmp ecx,UI_BASE_H
+    jae 2f
+    mov ecx,UI_BASE_H
+2:  cmp eax,UI_FB_MAX_W
+    jbe 3f
+    mov eax,UI_FB_MAX_W
+3:  cmp ecx,UI_FB_MAX_H
+    jbe 4f
+    mov ecx,UI_FB_MAX_H
+4:  mov dword ptr [r12+UI_WIN_W],eax
+    mov dword ptr [r12+UI_WIN_H],ecx
+    jmp .pe_read
 
 .ev_button:
     movsx   eax, word ptr [rsi + 24] # event_x
@@ -1137,25 +1378,76 @@ ui_x11_poll_events:
     movzx   r14d, byte ptr [rsi + 1]
     xor     r15d, r15d
 
-.ev_handle_key:
-    # Track last key press for Input Config capture & KBD/PAD auto-switch
-    test    r15b, r15b
-    jz      .hk_no_press
-    mov     dword ptr [r12 + UI_LAST_KEYCODE], r14d
-    or      r13d, UI_ACT_ANY_KEY
-    mov     byte ptr [r12 + UI_ACTIVE_DEV], 0
-.hk_no_press:
+ .ev_handle_key:
+    mov byte ptr [r12+UI_REPEAT_KEY],0
+    test r15b,r15b
+    jnz .key_press
+    mov dword ptr [r12+UI_LAST_RELEASE_CODE],r14d
+    mov eax,dword ptr [rsi+4]
+    mov dword ptr [r12+UI_LAST_RELEASE_TIME],eax
+    jmp .key_mode
+.key_press:
+    mov eax,dword ptr [rsi+4]
+    test eax,eax
+    jz 1f
+    cmp eax,dword ptr [r12+UI_LAST_RELEASE_TIME]
+    jne 1f
+    cmp r14d,dword ptr [r12+UI_LAST_RELEASE_CODE]
+    jne 1f
+    mov byte ptr [r12+UI_REPEAT_KEY],1
+1:  mov dword ptr [r12+UI_LAST_RELEASE_TIME],0
+    mov dword ptr [r12+UI_LAST_KEYCODE],r14d
+    mov byte ptr [r12+UI_ACTIVE_DEV],0
+.key_mode:
+    cmp dword ptr [r12+UI_MODE],UI_MODE_PATH_ENTRY
+    jne .key_config_check
+    test r15b,r15b
+    jz .pe_read
+    movzx edx,word ptr [rsi+28]
+    mov rdi,r12
+    mov esi,r14d
+    call ui_path_key
+    or r13d,eax
+    jmp .pe_read
+.key_config_check:
+    cmp dword ptr [r12+UI_MODE],UI_MODE_INPUT_CFG
+    jne .key_normal
+    test r15b,r15b
+    jz .pe_read
+    cmp r14d,9
+    je .menu_key
+    cmp byte ptr [r12+UI_INPUT_WAIT],1
+    jne .key_cfg_nav
+    mov rdi,r12
+    mov esi,r14d
+    call ui_handle_input_cfg_key
+    jmp .pe_read
+.key_cfg_nav:
+    cmp r14d,111
+    je .hk_special
+    cmp r14d,116
+    je .hk_special
+    cmp r14d,113
+    je .hk_special
+    cmp r14d,114
+    je .hk_special
+    cmp r14d,36
+    je .hk_special
+    jmp .pe_read
+.key_normal:
     # First check dynamic ui_kbd_map[0..7] -> JOY_RIGHT..JOY_START
     lea     rsi, [rip + ui_kbd_map]
     xor     edx, edx
 .hk_map:
-    cmp     edx, 8
+    cmp     edx, INPUT_BIND_COUNT
     jge     .hk_special
     mov     eax, dword ptr [rsi + rdx*4]
     test    eax, eax
     jz      .hk_mnext
     cmp     r14d, eax
     jne     .hk_mnext
+    cmp     edx,8
+    jae     .hk_transport
     mov     ecx, edx
     mov     edi, 1
     shl     edi, cl
@@ -1170,6 +1462,32 @@ ui_x11_poll_events:
 .hk_mrel:
     or      al, dil
     mov     byte ptr [r12 + UI_KBD_JOYPAD], al
+ .hk_transport:
+    mov ecx,edx
+    sub ecx,8
+    mov eax,1
+    shl eax,cl
+    test r15b,r15b
+    jz .hk_hot_release
+    test byte ptr [r12+UI_KBD_HOT],al
+    jnz .hk_mnext
+    or byte ptr [r12+UI_KBD_HOT],al
+    cmp byte ptr [r12+UI_REPEAT_KEY],1
+    je .hk_mnext
+    cmp dword ptr [r12+UI_MODE],UI_MODE_PLAYING
+    je 1f
+    cmp dword ptr [r12+UI_MODE],UI_MODE_PAUSE
+    jne .hk_mnext
+1:  cmp eax,HOT_SAVE
+    jne 2f
+    or r13d,UI_ACT_SAVE
+2:  cmp eax,HOT_LOAD
+    jne .hk_mnext
+    or r13d,UI_ACT_LOAD
+    jmp .hk_mnext
+.hk_hot_release:
+    not al
+    and byte ptr [r12+UI_KBD_HOT],al
 .hk_mnext:
     inc     edx
     jmp     .hk_map
@@ -1208,22 +1526,16 @@ ui_x11_poll_events:
     jmp     .pe_read
 5:  cmp     r14d, 9                 # Escape -> close modal / toggle fullscreen
     je      .menu_key
-    cmp     r14d, 67                # F1 -> Open ROM browser
+    cmp     r14d, 67                # F1 -> Open ROM
     je      .open_rom_key
     cmp     r14d, 69                # F3 -> Reset
     je      .rst_key
     cmp     r14d, 71                # F5 -> Pause / Resume
     je      .pause_key
-    cmp     r14d, 72                # F6 -> Save state
-    je      .save_key
-    cmp     r14d, 74                # F8 -> Load state
-    je      .load_key
     cmp     r14d, 75                # F9 -> Screenshot
     je      .shot_key
     cmp     r14d, 76                # F10 -> Toggle File menu
     je      .mtog_key
-    cmp     r14d, 28                # T -> Fast-Forward hold
-    je      .ff_key
     cmp     r14d, 58                # M -> Mute
     je      .mute_key
     cmp     r14d, 27                # R -> Reset
@@ -1250,16 +1562,6 @@ ui_x11_poll_events:
     jz      .pe_read
     or      r13d, UI_ACT_OPEN_ROM
     jmp     .pe_read
-.save_key:
-    test    r15b, r15b
-    jz      .pe_read
-    or      r13d, UI_ACT_SAVE
-    jmp     .pe_read
-.load_key:
-    test    r15b, r15b
-    jz      .pe_read
-    or      r13d, UI_ACT_LOAD
-    jmp     .pe_read
 .shot_key:
     test    r15b, r15b
     jz      .pe_read
@@ -1269,9 +1571,6 @@ ui_x11_poll_events:
     test    r15b, r15b
     jz      .pe_read
     or      r13d, UI_ACT_MENU_TOGGLE
-    jmp     .pe_read
-.ff_key:
-    mov     byte ptr [r12 + UI_FF_HELD], r15b
     jmp     .pe_read
 .pal_key:
     test    r15b, r15b

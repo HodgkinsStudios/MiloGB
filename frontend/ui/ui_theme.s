@@ -61,8 +61,8 @@ str_c_input:  .asciz "Input..."
 str_e_mute:   .asciz "Mute                M"
 str_e_pause:  .asciz "Pause / Resume     F5"
 str_e_reset:  .asciz "Reset              F3"
-str_e_save:   .asciz "Save State         F6"
-str_e_load:   .asciz "Load State         F8"
+str_e_save:   .asciz "Save State"
+str_e_load:   .asciz "Load State"
 str_e_slot:   .asciz "Save State Slot     >"
 str_e_spd:    .asciz "Speed               >"
 
@@ -97,7 +97,7 @@ str_w_sub:    .asciz "Game Boy (DMG) Emulator"
 str_w_asm:    .asciz "x86-64 Assembly / Linux"
 str_w_btn:    .asciz "OPEN ROM..."
 str_w_k1:     .asciz "F1:ROM  F3:RESET  F5:PAUSE  F6:SAVE  F8:LOAD"
-str_w_k2:     .asciz "ESC:FULLSCREEN  M:MUTE  T:FF  F9:SHOT  F10:MENU"
+str_w_k2:     .asciz "ESC:FULLSCREEN  B:REWIND  T:FAST  F9:SHOT"
 
 # Status bar / badges
 str_no_rom:   .asciz "NO ROM LOADED"
@@ -106,41 +106,47 @@ str_fps_p:    .asciz "FPS:"
 str_run:      .asciz "RUN"
 str_paused:   .asciz "PAUSED"
 str_muted:    .asciz "MUTED"
-str_ff:       .asciz "FF"
+str_ff:       .asciz "2X FF"
+str_rw:       .asciz "REWIND"
+str_rw_end:   .asciz "OLDEST"
 str_pct:      .asciz "%"
 str_kbd:      .asciz "KBD"
 str_pad:      .asciz "PAD"
 str_chk:      .asciz "*"
 
-# Browser modal
-str_br_title: .asciz "OPEN ROM (.GB / .GBC)"
-str_br_empty: .asciz "NO .GB / .GBC ROMS FOUND"
-str_br_hint:  .asciz "UP/DN:SELECT  ENTER/CLICK:LOAD  ESC:CLOSE"
-str_gt:       .asciz ">"
+# Ephemeral manual path entry
+str_path_title: .asciz "OPEN ROM - FILE PATH"
+str_path_help:  .asciz "ENTER ONE ABSOLUTE OR RELATIVE ROM PATH"
+str_path_keys:  .asciz "CTRL+A: CLEAR   BACKSPACE: DELETE"
+str_path_hint:  .asciz "ENTER: OPEN   ESC: CANCEL"
+str_path_open:  .asciz "OPEN"
+str_path_cancel:.asciz "CANCEL"
+str_path_end:   .asciz "_"
+str_path_scroll:.asciz "..."
 
 # Shortcuts modal
-str_sk_title: .asciz "KEYBOARD SHORTCUTS"
+str_sk_title: .asciz "DEFAULT KEYBOARD SHORTCUTS"
 str_sk_1:     .asciz "ARROWS / WASD        D-PAD (REMAPPABLE)"
 str_sk_2:     .asciz "Z / X                BUTTON A / B"
 str_sk_3:     .asciz "ENTER / BKSP         START / SELECT"
-str_sk_4:     .asciz "F1                   OPEN ROM BROWSER"
+str_sk_4:     .asciz "F1                   OPEN ROM"
 str_sk_5:     .asciz "F3 / R               RESET CONSOLE"
 str_sk_6:     .asciz "F5                   PAUSE / RESUME"
 str_sk_7:     .asciz "F6 / F8              SAVE / LOAD STATE"
 str_sk_8:     .asciz "F9                   SCREENSHOT (.PPM)"
 str_sk_9:     .asciz "ESC                  WINDOWED / FULLSCREEN"
-str_sk_10:    .asciz "M / T / F10 / Q      MUTE / FF / MENU / QUIT"
+str_sk_10:    .asciz "B / T (HOLD)         REWIND / FAST FORWARD"
 str_modal_ok: .asciz "ESC OR CLICK TO CLOSE"
 
 # About modal
 str_ab_title: .asciz "ABOUT MILOGB"
-str_ab_1:     .asciz "MILOGB V0.1.1 - PURE X86-64 GAS"
+str_ab_1:     .asciz "MILOGB V0.1.2 - PURE X86-64 GAS"
 str_ab_2:     .asciz "NO LIBC OR TOOLKIT LINKAGE"
 str_ab_3:     .asciz "CORE: STATIC ASM (ZERO ELF DEPENDENCIES)"
-str_ab_4:     .asciz "UI:   MILOGB-UI (RAW X11 / ANSI TTY)"
+str_ab_4:     .asciz "UI: RAW X11 / ANSI TTY (SINGLE EXECUTABLE)"
 str_ab_5:     .asciz "STARTUP STUDY: 1,533 / 1,534 IMAGES"
 str_ab_6:     .asciz "DATA: ~/.LOCAL/SHARE/HODGKINSSTUDIOS/MILOGB"
-str_ab_7:     .asciz "UI STYLED AFTER MILOSMS DESKTOP UI"
+str_ab_7:     .asciz "CORE + DESKTOP + CLI IN ONE EXECUTABLE"
 
 .align 8
 menu_x_tbl:   .long M0_X, M1_X, M2_X, M3_X, M4_X
@@ -185,14 +191,14 @@ ui_num_buf:   .space 16
 .global ui_draw_welcome
 .global ui_draw_menu_bar
 .global ui_draw_desktop_status
-.global ui_draw_desktop_browser
+.global ui_draw_path_entry
 .global ui_draw_shortcuts_modal
 .global ui_draw_about_modal
 .global ui_hit_menu_bar
 .global ui_hit_dropdown
 .global ui_hit_submenu
 .global ui_hit_welcome_btn
-.global ui_hit_browser_row
+.global ui_hit_path_buttons
 
 ui_get_theme_ptr:
     cmp     byte ptr [rdi + UI_THEME], 0
@@ -382,15 +388,34 @@ ui_draw_gb_viewport:
     mov     r9d, dword ptr [r14 + 0]
     call    ui_draw_fill_rect
 
-    mov     ebx, dword ptr [r12 + UI_SCALE]
-    cmp     ebx, 1
-    jge     1f
-    mov     ebx, 1
-1:  cmp     ebx, UI_MAX_SCALE
-    jle     2f
-    mov     ebx, UI_MAX_SCALE
-2:  mov     r15d, DMG_SCREEN_W
-    imul    r15d, ebx
+    mov ebx,dword ptr [r12+UI_SCALE]
+    cmp byte ptr [r12+UI_FULLSCREEN],0
+    je 1f
+    mov ebx,UI_FULLSCREEN_SCALE
+1:  cmp ebx,1
+    jge 2f
+    mov ebx,1
+2:  mov eax,dword ptr [r12+UI_WIN_W]
+    xor edx,edx
+    mov ecx,DMG_SCREEN_W
+    div ecx
+    cmp ebx,eax
+    cmova ebx,eax
+    mov eax,dword ptr [r12+UI_WIN_H]
+    sub eax,UI_MENU_BAR_H
+    cmp byte ptr [r12+UI_SHOW_STATUS],0
+    je 3f
+    sub eax,UI_STATUS_H
+3:  jle .vp_done
+    xor edx,edx
+    mov ecx,DMG_SCREEN_H
+    div ecx
+    cmp ebx,eax
+    cmova ebx,eax
+    test ebx,ebx
+    jz .vp_done
+    mov r15d,DMG_SCREEN_W
+    imul r15d,ebx
     mov     eax, DMG_SCREEN_H
     imul    eax, ebx
     push    rax
@@ -406,6 +431,11 @@ ui_draw_gb_viewport:
 3:  sub     edx, eax
     sar     edx, 1
     add     edx, UI_MENU_BAR_H
+    mov byte ptr [r12+UI_DRAW_VIEWPORT],1
+    mov dword ptr [r12+UI_VP_X],ecx
+    mov dword ptr [r12+UI_VP_Y],edx
+    mov dword ptr [r12+UI_VP_W],r15d
+    mov dword ptr [r12+UI_VP_H],eax
     push    rcx
     push    rdx
 
@@ -514,14 +544,14 @@ ui_draw_welcome:
     shr     r14d, 1
 
     mov     rdi, r12
-    lea     esi, [r14d - 18]
+    lea     esi, [r14d - 24]
     mov     edx, 140
     lea     rcx, [rip + str_w_title]
     mov     r8d, dword ptr [r13 + 24]
     call    draw_text_bold
 
     mov     rdi, r12
-    lea     esi, [r14d - 69]
+    lea     esi, [r14d - 100]
     mov     edx, 174
     lea     rcx, [rip + str_w_sub]
     mov     r8d, dword ptr [r13 + 28]
@@ -529,18 +559,20 @@ ui_draw_welcome:
     call    ui_draw_text
 
     mov     rdi, r12
-    lea     esi, [r14d - 126]
+    lea     esi, [r14d - 100]
     mov     edx, 198
     lea     rcx, [rip + str_w_asm]
     mov     r8d, dword ptr [r13 + 32]
     xor     r9d, r9d
     call    ui_draw_text
 
+    lea     ebx,[r14d-WBTN_W/2]
     mov     r9d, dword ptr [r13 + 24]
     mov     eax, dword ptr [r12 + UI_MOUSE_X]
-    cmp     eax, WBTN_X
+    cmp     eax,ebx
     jl      .wb_nh
-    cmp     eax, (WBTN_X + WBTN_W)
+    lea     ecx,[ebx+WBTN_W]
+    cmp     eax,ecx
     jge     .wb_nh
     mov     eax, dword ptr [r12 + UI_MOUSE_Y]
     cmp     eax, WBTN_Y
@@ -550,14 +582,14 @@ ui_draw_welcome:
     mov     r9d, dword ptr [r13 + 20]
 .wb_nh:
     mov     rdi, r12
-    mov     esi, WBTN_X
+    mov     esi,ebx
     mov     edx, WBTN_Y
     mov     ecx, WBTN_W
     mov     r8d, WBTN_H
     call    ui_draw_fill_rect
 
     mov     rdi, r12
-    mov     esi, WBTN_X
+    mov     esi,ebx
     mov     edx, WBTN_Y
     mov     ecx, WBTN_W
     mov     r8d, WBTN_H
@@ -565,7 +597,7 @@ ui_draw_welcome:
     call    draw_rect_outline
 
     mov     rdi, r12
-    mov     esi, (WBTN_X + 49)
+    lea     esi,[ebx+38]
     mov     edx, (WBTN_Y + 14)
     lea     rcx, [rip + str_w_btn]
     mov     r8d, dword ptr [r13 + 48]
@@ -573,7 +605,7 @@ ui_draw_welcome:
     call    ui_draw_text
 
     mov     rdi, r12
-    lea     esi, [r14d - 132]
+    lea     esi, [r14d - 172]
     mov     edx, 356
     lea     rcx, [rip + str_w_k1]
     mov     r8d, dword ptr [r13 + 32]
@@ -581,7 +613,7 @@ ui_draw_welcome:
     call    ui_draw_text
 
     mov     rdi, r12
-    lea     esi, [r14d - 141]
+    lea     esi, [r14d - 160]
     mov     edx, 376
     lea     rcx, [rip + str_w_k2]
     mov     r8d, dword ptr [r13 + 32]
@@ -675,16 +707,27 @@ ui_draw_menu_bar:
     call    ui_draw_text
     sub     r14d, 40
 
-    cmp     byte ptr [r12 + UI_FF_HELD], 0
-    je      2f
-    mov     rdi, r12
-    mov     esi, r14d
-    mov     edx, 10
-    lea     rcx, [rip + str_ff]
-    mov     r8d, dword ptr [r13 + 40]
-    xor     r9d, r9d
+    cmp     byte ptr [r12+UI_TRANSPORT],TRANS_REVERSE
+    jne     .badge_fast
+    lea     rcx,[rip+str_rw]
+    call    ui_history_count
+    test    eax,eax
+    jnz     .badge_transport
+    lea     rcx,[rip+str_rw_end]
+    jmp     .badge_transport
+.badge_fast:
+    cmp     byte ptr [r12+UI_TRANSPORT],TRANS_FAST
+    jne     2f
+    lea     rcx,[rip+str_ff]
+.badge_transport:
+    mov     rdi,r12
+    sub     r14d,26
+    mov     esi,r14d
+    mov     edx,10
+    mov     r8d,dword ptr [r13+40]
+    xor     r9d,r9d
     call    ui_draw_text
-    sub     r14d, 36
+    sub     r14d,50
 2:  cmp     dword ptr [r12 + UI_MUTED], 0
     je      5f
     mov     rdi, r12
@@ -952,12 +995,12 @@ ui_draw_desktop_status:
     mov     rdi, r12
     mov     esi, 10
     lea     edx, [r15d + 8]
-    xor     r9d, r9d
+    mov     r9d,28
     call    ui_draw_text
 
     mov     ebx, r14d
     shr     ebx, 1
-    sub     ebx, 46
+    sub     ebx, 48
     mov     rdi, r12
     mov     esi, ebx
     lea     edx, [r15d + 8]
@@ -970,7 +1013,7 @@ ui_draw_desktop_status:
     call    u32_to_str
     mov     rcx, rax
     mov     rdi, r12
-    lea     esi, [ebx + 30]
+    lea     esi, [ebx + 40]
     lea     edx, [r15d + 8]
     mov     r8d, dword ptr [r13 + 28]
     xor     r9d, r9d
@@ -980,21 +1023,21 @@ ui_draw_desktop_status:
     call    u32_to_str
     mov     rcx, rax
     mov     rdi, r12
-    lea     esi, [ebx + 56]
+    lea     esi, [ebx + 64]
     lea     edx, [r15d + 8]
     mov     r8d, dword ptr [r13 + 32]
     xor     r9d, r9d
     call    ui_draw_text
 
     mov     rdi, r12
-    lea     esi, [ebx + 78]
+    lea     esi, [ebx + 90]
     lea     edx, [r15d + 8]
     lea     rcx, [rip + str_pct]
     mov     r8d, dword ptr [r13 + 32]
     xor     r9d, r9d
     call    ui_draw_text
 
-    lea     ebx, [r14d - 126]
+    lea     ebx, [r14d - 148]
     mov     rdi, r12
     mov     esi, ebx
     lea     edx, [r15d + 8]
@@ -1007,7 +1050,7 @@ ui_draw_desktop_status:
     call    u32_to_str
     mov     rcx, rax
     mov     rdi, r12
-    lea     esi, [ebx + 28]
+    lea     esi, [ebx + 40]
     lea     edx, [r15d + 8]
     mov     r8d, dword ptr [r13 + 40]
     xor     r9d, r9d
@@ -1020,7 +1063,7 @@ ui_draw_desktop_status:
     lea     rcx, [rip + str_paused]
     mov     r8d, dword ptr [r13 + 40]
 1:  mov     rdi, r12
-    lea     esi, [r14d - 48]
+    lea     esi, [r14d - 56]
     lea     edx, [r15d + 8]
     xor     r9d, r9d
     call    ui_draw_text
@@ -1033,132 +1076,142 @@ ui_draw_desktop_status:
 .ds_ret:
     ret
 
-# ------------------------------------------------------------------------------
-# ui_draw_desktop_browser(state [rdi])
-# ------------------------------------------------------------------------------
-ui_draw_desktop_browser:
-    push    rbx
-    push    r12
-    push    r13
-    push    r14
-    push    r15
-    mov     r12, rdi
-    call    ui_get_theme_ptr
-    mov     r13, rax
-    mov     r14d, dword ptr [r12 + UI_WIN_W]
-    mov     r15d, dword ptr [r12 + UI_WIN_H]
-
-    mov     rdi, r12
-    xor     esi, esi
-    xor     edx, edx
-    mov     ecx, r14d
-    mov     r8d, r15d
-    mov     r9d, dword ptr [r13 + 0]
-    call    ui_draw_fill_rect
-
-    lea     ecx, [r14d - 80]
-    lea     r8d, [r15d - 88]
-    mov     rdi, r12
-    mov     esi, 40
-    mov     edx, 44
-    mov     r9d, dword ptr [r13 + 4]
-    call    ui_draw_fill_rect
-    lea     ecx, [r14d - 80]
-    lea     r8d, [r15d - 88]
-    mov     rdi, r12
-    mov     esi, 40
-    mov     edx, 44
-    mov     r9d, dword ptr [r13 + 12]
-    call    draw_rect_outline
-
-    lea     ecx, [r14d - 82]
-    mov     rdi, r12
-    mov     esi, 41
-    mov     edx, 45
-    mov     r8d, 26
-    mov     r9d, dword ptr [r13 + 8]
-    call    ui_draw_fill_rect
-    mov     rdi, r12
-    mov     esi, 54
-    mov     edx, 54
-    lea     rcx, [rip + str_br_title]
-    mov     r8d, dword ptr [r13 + 24]
-    xor     r9d, r9d
-    call    ui_draw_text
-
-    cmp     dword ptr [r12 + UI_ROM_COUNT], 0
-    jne     .br_list
-    mov     rdi, r12
-    mov     esi, 54
-    mov     edx, 100
-    lea     rcx, [rip + str_br_empty]
-    mov     r8d, dword ptr [r13 + 32]
-    xor     r9d, r9d
-    call    ui_draw_text
-    jmp     .br_footer
-
-.br_list:
-    xor     ebx, ebx
-.br_row:
-    cmp     ebx, 15
-    jge     .br_footer
-    mov     eax, dword ptr [r12 + UI_ROM_SCROLL]
-    add     eax, ebx
-    cmp     eax, dword ptr [r12 + UI_ROM_COUNT]
-    jge     .br_footer
-    push    rax
-    mov     edx, ebx
-    imul    edx, 20
-    add     edx, 78
-    push    rdx
-    cmp     eax, dword ptr [r12 + UI_ROM_SEL]
-    jne     .br_txt
-    lea     ecx, [r14d - 92]
-    mov     rdi, r12
-    mov     esi, 46
-    mov     r8d, 19
-    mov     r9d, dword ptr [r13 + 20]
-    call    ui_draw_fill_rect
-    mov     rdi, r12
-    mov     esi, 50
-    mov     rdx, qword ptr [rsp]
-    add     edx, 6
-    lea     rcx, [rip + str_gt]
-    mov     r8d, dword ptr [r13 + 24]
-    xor     r9d, r9d
-    call    ui_draw_text
-.br_txt:
-    pop     rdx
-    pop     rax
-    push    rdx
-    call    ui_romlist_get_name
-    pop     rdx
-    test    rax, rax
-    jz      .br_next
-    mov     rdi, r12
-    mov     esi, 62
-    add     edx, 6
-    mov     rcx, rax
-    mov     r8d, dword ptr [r13 + 28]
-    xor     r9d, r9d
-    call    ui_draw_text
-.br_next:
-    inc     ebx
-    jmp     .br_row
-
-.br_footer:
-    lea     edx, [r15d - 62]
-    mov     rdi, r12
-    mov     esi, 54
-    lea     rcx, [rip + str_br_hint]
-    mov     r8d, dword ptr [r13 + 32]
-    xor     r9d, r9d
-    call    ui_draw_text
-    pop     r15
-    pop     r14
-    pop     r13
-    pop     r12
-    pop     rbx
+# Ephemeral file path only; no directory listing or saved collection.
+ui_draw_path_entry:
+    push rbx
+    push r12
+    push r13
+    push r14
+    mov r12,rdi
+    call ui_get_theme_ptr
+    mov r13,rax
+    mov r14d,dword ptr [r12+UI_WIN_W]
+    mov rdi,r12
+    xor esi,esi
+    xor edx,edx
+    mov ecx,r14d
+    mov r8d,dword ptr [r12+UI_WIN_H]
+    mov r9d,dword ptr [r13]
+    call ui_draw_fill_rect
+    mov rdi,r12
+    mov esi,48
+    mov edx,100
+    lea ecx,[r14d-96]
+    mov r8d,250
+    mov r9d,dword ptr [r13+4]
+    call ui_draw_fill_rect
+    mov rdi,r12
+    mov esi,72
+    mov edx,120
+    lea rcx,[rip+str_path_title]
+    mov r8d,dword ptr [r13+24]
+    xor r9d,r9d
+    call ui_draw_text
+    mov rdi,r12
+    mov esi,72
+    mov edx,150
+    lea rcx,[rip+str_path_help]
+    mov r8d,dword ptr [r13+28]
+    xor r9d,r9d
+    call ui_draw_text
+    mov rdi,r12
+    mov esi,72
+    mov edx,180
+    lea ecx,[r14d-144]
+    mov r8d,36
+    mov r9d,dword ptr [r13+8]
+    call ui_draw_fill_rect
+    mov ebx,r14d
+    sub ebx,168
+    shr ebx,3
+    mov eax,dword ptr [r12+UI_PATH_LEN]
+    cmp eax,ebx
+    jbe .path_all
+    # A long path scrolls its left portion out of view; indicate this
+    # without altering the exact bytes that are passed to open().
+    mov rdi,r12
+    mov esi,82
+    mov edx,193
+    lea rcx,[rip+str_path_scroll]
+    mov r8d,dword ptr [r13+32]
+    xor r9d,r9d
+    call ui_draw_text
+    sub ebx,3
+    mov eax,dword ptr [r12+UI_PATH_LEN]
+    sub eax,ebx
+    lea rcx,[r12+UI_PATH_BUF+rax]
+    mov esi,106
+    push rsi
+    jmp .path_print
+.path_all:
+    lea rcx,[r12+UI_PATH_BUF]
+    mov esi,82
+    push rsi
+.path_print:
+    mov rdi,r12
+    mov edx,193
+    mov r8d,dword ptr [r13+28]
+    mov r9d,ebx
+    call ui_draw_path_text
+    pop rsi
+    mov eax,dword ptr [r12+UI_PATH_LEN]
+    cmp eax,ebx
+    cmova eax,ebx
+    lea esi,[rsi+rax*8]
+    mov rdi,r12
+    mov edx,193
+    lea rcx,[rip+str_path_end]
+    mov r8d,dword ptr [r13+24]
+    xor r9d,r9d
+    call ui_draw_text
+    mov rdi,r12
+    mov esi,72
+    mov edx,226
+    lea rcx,[rip+str_path_keys]
+    mov r8d,dword ptr [r13+32]
+    xor r9d,r9d
+    call ui_draw_text
+    mov ebx,r14d
+    shr ebx,1
+    mov rdi,r12
+    lea esi,[ebx-120]
+    mov edx,260
+    mov ecx,112
+    mov r8d,36
+    mov r9d,dword ptr [r13+24]
+    call ui_draw_fill_rect
+    mov rdi,r12
+    lea esi,[ebx-80]
+    mov edx,273
+    lea rcx,[rip+str_path_open]
+    mov r8d,dword ptr [r13+48]
+    xor r9d,r9d
+    call ui_draw_text
+    mov rdi,r12
+    lea esi,[ebx+8]
+    mov edx,260
+    mov ecx,112
+    mov r8d,36
+    mov r9d,dword ptr [r13+16]
+    call ui_draw_fill_rect
+    mov rdi,r12
+    lea esi,[ebx+40]
+    mov edx,273
+    lea rcx,[rip+str_path_cancel]
+    mov r8d,dword ptr [r13+28]
+    xor r9d,r9d
+    call ui_draw_text
+    mov rdi,r12
+    mov esi,72
+    mov edx,315
+    lea rcx,[rip+str_path_hint]
+    mov r8d,dword ptr [r13+32]
+    xor r9d,r9d
+    call ui_draw_text
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
     ret
 
 # ------------------------------------------------------------------------------
@@ -1379,9 +1432,13 @@ ui_hit_submenu:
     ret
 
 ui_hit_welcome_btn:
-    cmp     edi, WBTN_X
+    mov     eax,dword ptr [rdx+UI_WIN_W]
+    shr     eax,1
+    sub     eax,WBTN_W/2
+    cmp     edi,eax
     jl      1f
-    cmp     edi, (WBTN_X + WBTN_W)
+    add     eax,WBTN_W
+    cmp     edi,eax
     jge     1f
     cmp     esi, WBTN_Y
     jl      1f
@@ -1392,24 +1449,27 @@ ui_hit_welcome_btn:
 1:  xor     eax, eax
     ret
 
-ui_hit_browser_row:
-    cmp     esi, 46
-    jl      1f
-    mov     eax, dword ptr [rdi + UI_WIN_W]
-    sub     eax, 46
-    cmp     esi, eax
-    jge     1f
-    lea     eax, [edx - 78]
-    test    eax, eax
-    js      1f
-    xor     edx, edx
-    mov     ecx, 20
-    div     ecx
-    cmp     eax, 15
-    jge     1f
-    add     eax, dword ptr [rdi + UI_ROM_SCROLL]
-    cmp     eax, dword ptr [rdi + UI_ROM_COUNT]
-    jge     1f
+ui_hit_path_buttons:
+    cmp edx,260
+    jb .path_no
+    cmp edx,296
+    jae .path_no
+    mov eax,dword ptr [rdi+UI_WIN_W]
+    shr eax,1
+    sub esi,eax
+    cmp esi,-120
+    jl .path_no
+    cmp esi,-8
+    jl .path_accept
+    cmp esi,8
+    jl .path_no
+    cmp esi,120
+    jge .path_no
+    mov eax,UI_ACT_MENU
     ret
-1:  mov     eax, -1
+.path_accept:
+    mov eax,UI_ACT_CONFIRM
+    ret
+.path_no:
+    xor eax,eax
     ret
