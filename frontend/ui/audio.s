@@ -315,6 +315,8 @@ ui_audio_flush:
     je .flush_ok
     test rax, rax
     jle .flush_fault
+    # Any accepted PCM indicates the server/device is making progress.
+    mov dword ptr [rip+audio_waits],0
     sub dword ptr [rip+audio_count],eax
     add dword ptr [rip+audio_head],eax
     and dword ptr [rip+audio_head],AUDIO_CAP-1
@@ -374,7 +376,7 @@ ui_audio_prepare:
     # No transition is advanced during transient backpressure. Retry on
     # the next paced UI iteration; enter explicit pause only if prolonged.
     inc dword ptr [rip+audio_waits]
-    cmp dword ptr [rip+audio_waits],60
+    cmp dword ptr [rip+audio_waits],180
     jae .prep_fail
     mov eax,-2
     pop rbx

@@ -26,7 +26,7 @@ def run(exe):
         with (root/"daemon.log").open("w+b") as log, (root/"sample.raw").open("w+b") as capture, (root/"player.log").open("w+b") as elog:
             try:
                 daemon = subprocess.Popen(["pulseaudio","-n","--daemonize=no","--exit-idle-time=-1","--log-target=stderr",
-                        "--log-level=info", "--load=module-native-protocol-unix","--load=module-null-sink sink_name=milogb rate=48000 channels=1 channel_map=mono"], env=env, stderr=log)
+                        "--log-level=debug", "--load=module-native-protocol-unix","--load=module-null-sink sink_name=milogb rate=48000 channels=1 channel_map=mono"], env=env, stderr=log)
                 children.append(daemon)
                 for _ in range(50):
                     if pactl("info").returncode == 0: break
@@ -71,7 +71,7 @@ def run(exe):
                            if raw_recording.find(expected[i:i+96000]) >= 0]
                 print("sample-exact 1-second sequences:",len(matches))
                 if not live or not still_live or nz <= 48000 or not matches:
-                    elog.seek(0); log.seek(0); print(elog.read().decode()[-1600:],log.read().decode()[-2200:]); raise SystemExit(1)
+                    elog.seek(0); log.seek(0); print(elog.read().decode()[-4000:],log.read().decode()[-10000:]); raise SystemExit(1)
             finally:
                 for p in reversed(children):
                     if p.poll() is None:
