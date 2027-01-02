@@ -1157,6 +1157,8 @@ ui_entry:
     jz      .draw_play_vp
     mov     rdi,r12
     call    ui_audio_prepare
+    cmp     eax,-2
+    je      .draw_play_vp
     test    eax,eax
     js      .audio_pause
     mov     rdi,r12
@@ -1169,6 +1171,8 @@ ui_entry:
 .forward_frame:
     mov     rdi,r12
     call    ui_audio_prepare
+    cmp     eax,-2
+    je      .draw_play_vp
     test    eax,eax
     js      .audio_pause
     mov     rdi,r12

@@ -6,7 +6,7 @@ The 0.1.2 player exported nonzero guest PCM but only attempted the legacy OSS de
 
 | Check | Result |
 | --- | --- |
-| Real server and mixer | PulseAudio 17 accepted the interactive player's 48 kHz mono stream. All 71,471 submitted samples matched an independent conversion of the CLI’s original guest PCM. A private pipe-sink recording contained 48,000 consecutive samples identical to that stream. The source was the authored integration cartridge. |
+| Real server and mixer | PulseAudio 17 accepted the interactive player's 48 kHz mono stream. All 127,850 submitted samples matched an independent conversion of the CLI’s original guest PCM. A private pipe-sink recording contained a continuous 48,000-sample sequence identical to that stream. The client requests total device latency, not just server-queue length, and defers a guest transition while transient device credits are unavailable. The source was the authored integration cartridge. |
 | Raw ALSA interface | A deterministic PCM device peer verified card/device search, rate fallback, stereo duplication, partial transfer, underrun recovery and discontinuity reset. |
 | Guest regressions vs. 0.1.2 | All 2,678 short diagnostic traces matched, including guest state, framebuffer and original PCM. All 142 indexed records matched: 139 passes under the distributed runner and three outside the tested hardware profile. |
 | Rewind | 610 forward transitions and 600 reverse transitions retained exact state and original PCM. |

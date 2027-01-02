@@ -39,6 +39,7 @@ audio_first:  .long 0
 audio_backend: .long 0      # 1 Pulse native, 2 ALSA PCM, 3 OSS
 audio_fault:  .long 0
 audio_started: .long 0
+audio_waits: .long 0
 audio_poll:   .space 8
 
 .text
@@ -110,6 +111,7 @@ ui_audio_reset:
     ret
 
 audio_clear:
+    mov dword ptr [rip+audio_waits],0
     mov dword ptr [rip+audio_count],0
     mov dword ptr [rip+audio_head],0
     mov dword ptr [rip+audio_phase],0
@@ -368,8 +370,17 @@ ui_audio_prepare:
     js .prep_fail
     call audio_preflight_limit
     cmp dword ptr [rip+audio_count],eax
-    ja .prep_fail
+    jbe .prep_ok
+    # No transition is advanced during transient backpressure. Retry on
+    # the next paced UI iteration; enter explicit pause only if prolonged.
+    inc dword ptr [rip+audio_waits]
+    cmp dword ptr [rip+audio_waits],60
+    jae .prep_fail
+    mov eax,-2
+    pop rbx
+    ret
 .prep_ok:
+    mov dword ptr [rip+audio_waits],0
     xor eax, eax
     pop rbx
     ret

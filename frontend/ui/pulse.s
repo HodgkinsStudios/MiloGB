@@ -19,7 +19,7 @@ pa_timeout: .quad 0,250000          # bounded socket setup operations
 pa_auth:
 u32 8
 u32 1
-u32 12                               # protocol v12, in-band data only
+u32 13                               # protocol v13, in-band data only
 .byte 'x'
 be32 256
 .zero 256                            # same-UID Unix peer authentication
@@ -27,14 +27,17 @@ pa_auth_end:
 pa_name:
 u32 9
 u32 2
-.byte 't'
+.byte 'P','t'
+.asciz "application.name"
+u32 7
+.byte 'x'
+be32 7
 .asciz "MiloGB"
+.byte 'N'
 pa_name_end:
 pa_create:
 u32 3
 u32 3
-.byte 't'
-.asciz "Game Boy audio"
 .byte 'a',3,1
 be32 48000                           # S16_LE, mono
 .byte 'm',1,0                        # mono channel map
@@ -42,13 +45,21 @@ u32 -1
 .byte 'N'                            # default output selected by desktop
 u32 32768
 .byte '0'
-u32 7680                             # 80ms target, 40ms prebuffer
-u32 3840
+u32 15360                            # 160ms total target including device
+u32 3840                             # 40ms prebuffer before first output
 u32 960
 u32 0
 .byte 'v',1
 be32 65536                           # unity stream volume
 .ascii "0000000"                     # no fixed device, format or channels
+# Ask the server to include device latency in the target.
+.byte '0','1','P','t'
+.asciz "media.name"
+u32 15
+.byte 'x'
+be32 15
+.asciz "Game Boy audio"
+.byte 'N'
 pa_create_end:
 .bss
 .align 8
